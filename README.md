@@ -2,11 +2,17 @@
 
 Native HF-Messsoftware für den **LibreSDR B220 Mini** unter Windows und Linux. Der FPGA berechnet das Spektrum. Die Qt-Oberfläche zeigt Messkurven, Marker und bis zu 30 Sekunden Wasserfall in einem Fenster. Der Sender bleibt gesperrt.
 
-[Bedienungsanleitung](docs/bedienung.md) · [Hardware einrichten](docs/bedienung.md#geraet) · [Lokale API](docs/api.md) · [FPGA und Messwerte](docs/board-fft.md)
+[Download v0.1.0](https://github.com/X105GHM/VektorRF/releases/tag/v0.1.0) · [Bedienungsanleitung](docs/bedienung.md) · [Hardware einrichten](docs/portable.md#hardware) · [Lokale API](docs/api.md) · [FPGA und Messwerte](docs/board-fft.md)
 
 ![Live-Spektrum am B220 Mini mit Max Hold, Persistenz und Wasserfall von 2420 bis 2460 MHz](docs/images/spitzen.png)
 
 *Empfang bei 2,44 GHz mit 40 MHz Span. Gelb zeigt den aktuellen Pegel, Violett die bisher angezeigten Spitzen. Die horizontalen Streifen im Wasserfall zeigen kurze Aussendungen.*
+
+## Vorab-Release 0.1.0
+
+[Windows x64](https://github.com/X105GHM/VektorRF/releases/download/v0.1.0/VectorRF.exe) · [Linux x86-64](https://github.com/X105GHM/VektorRF/releases/download/v0.1.0/VectorRF-x86_64.AppImage) · [VRF1-Testdatei](https://github.com/X105GHM/VektorRF/releases/download/v0.1.0/FPGA-Testsignal.vrf)
+
+**Live-Empfang erfordert separate Board-Dateien.** Die öffentlichen Downloads enthalten keine Seriennummer, Firmware, FPGA-Bitstreams oder DSD-neo. Die [Einrichtung im Benutzerprofil](docs/portable.md#hardware) erfordert keinen neuen Build. Ohne Board die simulierte Testdatei über **VRF1 öffnen** laden und die Eingangsrate auf **8 MS/s** setzen.
 
 ## Messfunktionen
 
@@ -57,4 +63,6 @@ Der Client nutzt die Python-Standardbibliothek. Die Schnittstelle ist beim Start
 
 Für C und C++ gilt die Formatierung aus `.clang-format`. Python-Dateien lassen sich mit `ruff format tools tests benchmarks packaging fpga` formatieren und mit `ruff check tools tests benchmarks packaging fpga` prüfen.
 
-Für externe HDL-Quellen, Laufzeitbibliotheken, Decoder und Geräte-Images gelten die jeweiligen Lizenzen. Die [Hinweise zur Weitergabe](docs/portable.md#testumfang) betreffen insbesondere gebündelte Programme.
+## Lizenz
+
+Der eigene Quellcode von VectorRF steht unter der [GNU General Public License](LICENSE), Version 3 oder jeder späteren Version (`GPL-3.0-or-later`). Für Komponenten anderer Autoren gelten die jeweiligen Lizenztexte. Die [Quellen und Lizenzhinweise der Release-Pakete](docs/portable.md#quellen) sind separat aufgeführt.

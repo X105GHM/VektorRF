@@ -7,21 +7,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from assets import board_files, checked, root
+from assets import board_files, checked, package_paths, root
 
 runtime = checked(
     root / ".local/runtime-x86_64",
     "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46",
 )
-decoder = checked(
-    root / ".local/dsd-neo-linux.AppImage",
-    "b2072e5aa7899520b86b58d235505b8bbd943ae244643b73aa01cacc2b24331e",
-)
+public, program, out = package_paths("build-linux", "VectorRF", "VectorRF-x86_64.AppImage")
 plugins = Path(
     subprocess.check_output(["qmake6", "-query", "QT_INSTALL_PLUGINS"], text=True).strip()
 )
-out = root / "dist/VectorRF-x86_64.AppImage"
-out.parent.mkdir(exist_ok=True)
 env = dict(os.environ, LC_ALL="C", LD_LIBRARY_PATH="")
 
 
@@ -49,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix="vectorrf-") as tmp:
     work = Path(tmp)
     app = work / "VectorRF.AppDir"
     exe = app / "bin/VectorRF"
-    copy(root / "build-linux/VectorRF", exe)
+    copy(program, exe)
     exe.chmod(0o755)
     dependencies(exe, app / "lib")
     for plugin in (
@@ -62,38 +57,67 @@ with tempfile.TemporaryDirectory(prefix="vectorrf-") as tmp:
     ):
         copy(plugins / plugin, app / "plugins" / plugin)
         dependencies(plugins / plugin, app / "lib")
-    for name, path in board_files():
-        copy(path, app / name)
+    copy(root / "LICENSE", app / "licenses/VectorRF/LICENSE")
+    if not public:
+        decoder = checked(
+            root / ".local/dsd-neo-linux.AppImage",
+            "b2072e5aa7899520b86b58d235505b8bbd943ae244643b73aa01cacc2b24331e",
+        )
+        for name, path in board_files():
+            copy(path, app / name)
 
-    # Extract the pinned upstream AppImage without needing FUSE or a display.
-    portable = work / "decoder"
-    copy(decoder, portable)
-    portable.chmod(0o755)
-    subprocess.run(
-        [portable, "--appimage-extract"], cwd=work, check=True, stdout=subprocess.DEVNULL
-    )
-    upstream = work / "squashfs-root/usr"
-    cli = checked(
-        upstream / "bin/dsd-neo", "a1353f032e895f9e03ece5c1279eb4fe1d784797634a8a4da2f59e89ce6017dd"
-    )
-    digital = app / ".local/digital"
-    copy(cli, digital / "bin/dsd-neo")
-    dependencies(cli, digital / "lib")
-    shutil.copytree(upstream / "share/doc/dsd-neo", app / "licenses/dsd-neo")
+        # Extract the pinned upstream AppImage without needing FUSE or a display.
+        portable = work / "decoder"
+        copy(decoder, portable)
+        portable.chmod(0o755)
+        subprocess.run(
+            [portable, "--appimage-extract"], cwd=work, check=True, stdout=subprocess.DEVNULL
+        )
+        upstream = work / "squashfs-root/usr"
+        cli = checked(
+            upstream / "bin/dsd-neo",
+            "a1353f032e895f9e03ece5c1279eb4fe1d784797634a8a4da2f59e89ce6017dd",
+        )
+        digital = app / ".local/digital"
+        copy(cli, digital / "bin/dsd-neo")
+        dependencies(cli, digital / "lib")
+        shutil.copytree(upstream / "share/doc/dsd-neo", app / "licenses/dsd-neo")
     for folder in app.rglob("*"):
         if folder.is_dir():
             folder.chmod(0o755)
 
     # Collect distro package copyright and license notices when building on Ubuntu.
     if shutil.which("dpkg-query"):
+        packages = set()
         names = {path.name for path in app.rglob("*.so*")}
         for path in Path("/var/lib/dpkg/info").glob("*.list"):
             if any(line.rsplit("/", 1)[-1] in names for line in path.read_text().splitlines()):
                 package = path.stem.split(":")[0]
+                packages.add(path.stem)
                 notice = Path("/usr/share/doc") / package / "copyright"
                 if notice.is_file():
                     copy(notice, app / "licenses" / package / "copyright")
 
+        report = subprocess.check_output(
+            [
+                "dpkg-query",
+                "-W",
+                "-f=${binary:Package} ${source:Package} ${source:Version}\\n",
+                *sorted(packages),
+            ]
+        )
+        sources = set()
+        for row in report.decode().splitlines():
+            _, package, version = row.split()
+            sources.add(f"https://launchpad.net/ubuntu/+source/{package}/{version}")
+        (app / "licenses/linux-packages.txt").write_text(
+            report.decode()
+            + "\nUbuntu source packages and patches\n"
+            + "\n".join(sorted(sources))
+            + "\n"
+        )
+    if public:
+        shutil.make_archive(str(program.parent / "notices"), "zip", app, "licenses")
     (app / "AppRun").write_text("""#!/bin/sh
 set -eu
 base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

@@ -3,17 +3,20 @@
 import ctypes as ct
 import json
 import os
+import re
 import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
-from assets import board_files, checked, root
+from assets import board_files, checked, package_paths, root
 
 sys.path.insert(0, str(root / "build/pack-python"))
 import pefile
 
-work = root / "build" / "portable"
+public, exe, out = package_paths("build", "VectorRF.exe", "VectorRF.exe")
+work = exe.parent / "portable"
 work.mkdir(parents=True, exist_ok=True)
 prefix = Path(os.environ.get("RADIO_LIB", Path.home() / "radioconda/Library"))
 decoder = root / ".local/digital"
@@ -48,7 +51,7 @@ def collect(source, target, lib):
                 raise RuntimeError(f"Missing dependency {name} for {source}")
 
 
-collect(root / "build/VectorRF.exe", "bin/VectorRF.exe", prefix / "bin")
+collect(exe, "bin/VectorRF.exe", prefix / "bin")
 for plugin in (
     "platforms/qwindows.dll",
     "platforms/qoffscreen.dll",
@@ -56,27 +59,55 @@ for plugin in (
     "imageformats/qico.dll",
 ):
     collect(prefix / "lib/qt6/plugins" / plugin, "bin/plugins/" + plugin, prefix / "bin")
-cli = checked(
-    decoder / "bin/dsd-neo.exe", "83caabd7350a5009b148d2907baa78dbdffbe32f50d16e813a4093f58b48ab6d"
-)
-collect(cli, ".local/digital/bin/dsd-neo.exe", decoder / "bin")
-for name, path in board_files():
-    add(name, path)
-for path in (decoder / "share/doc").rglob("*"):
-    if path.is_file():
-        add("licenses/" + path.relative_to(decoder / "share/doc").as_posix(), path)
+add("licenses/VectorRF/LICENSE", root / "LICENSE")
+if not public:
+    cli = checked(
+        decoder / "bin/dsd-neo.exe",
+        "83caabd7350a5009b148d2907baa78dbdffbe32f50d16e813a4093f58b48ab6d",
+    )
+    collect(cli, ".local/digital/bin/dsd-neo.exe", decoder / "bin")
+    for name, path in board_files():
+        add(name, path)
+    for path in (decoder / "share/doc").rglob("*"):
+        if path.is_file():
+            add("licenses/" + path.relative_to(decoder / "share/doc").as_posix(), path)
 # Include notices for the packages that supply the selected runtime DLLs.
-used = {f.name.lower() for f in files.values() if f.is_relative_to(prefix)}
-for metadata in (prefix.parent / "conda-meta").glob("*.json"):
+used = {
+    f.relative_to(prefix.parent).as_posix().lower()
+    for f in files.values()
+    if f.is_relative_to(prefix)
+}
+packages = []
+for metadata in sorted((prefix.parent / "conda-meta").glob("*.json")):
     pkg = json.loads(metadata.read_text(encoding="utf-8"))
-    if not any(Path(f).name.lower() in used for f in pkg.get("files", [])):
+    if not any(Path(f).as_posix().lower() in used for f in pkg.get("files", [])):
         continue
-    notices = prefix.parent / "pkgs" / metadata.stem / "info/licenses"
+    info = prefix.parent / "pkgs" / metadata.stem / "info"
+    packages.append(f"{pkg['name']} {pkg['version']} {pkg.get('license', '')}")
+    # Package recipes include source hashes, build scripts and downstream patches.
+    url = pkg.get("url", "")
+    if url.startswith("https://conda.anaconda.org/conda-forge/win-64/"):
+        packages.append("  Package (info/recipe): " + url)
+    recipe = info / "recipe/meta.yaml"
+    if recipe.is_file():
+        for source in re.findall(
+            r"^\s*(?:- )?url: (https?://\S+)", recipe.read_text(encoding="utf-8"), re.M
+        ):
+            packages.append("  Upstream: " + source)
+    notices = info / "licenses"
     if notices.exists():
         for path in notices.rglob("*"):
             if path.is_file():
                 add("licenses/" + pkg["name"] + "/" + path.relative_to(notices).as_posix(), path)
+(work / "packages.txt").write_text("\n".join(packages), encoding="utf-8")
+add("licenses/windows-packages.txt", work / "packages.txt")
 (work / "manifest.txt").write_text("\n".join(sorted(files)), encoding="utf-8")
+
+if public:
+    with ZipFile(work / "notices.zip", "w", ZIP_DEFLATED) as archive:
+        for path, src in sorted(files.items()):
+            if path.startswith("licenses/"):
+                archive.write(src, path)
 
 cab = ct.WinDLL("cabinet", use_last_error=True)
 handle = ct.c_void_p()
@@ -101,8 +132,6 @@ try:
 finally:
     cab.CloseCompressor(handle)
 
-out = root / "dist/VectorRF.exe"
-out.parent.mkdir(exist_ok=True)
 subprocess.run(["rc", "/nologo", "payload.rc"], cwd=work, check=True)
 subprocess.run(
     [

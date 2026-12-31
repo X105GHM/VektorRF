@@ -1,4 +1,5 @@
 #include "digital.h"
+#include "device/profile.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -16,10 +17,10 @@ namespace audio {
 namespace {
 using Clock = std::chrono::steady_clock;
 #ifdef Q_OS_WIN
-constexpr auto decoderPath = "../.local/digital/bin/dsd-neo.exe";
+constexpr auto decoderPath = "digital/bin/dsd-neo.exe";
 constexpr auto decoderHash = "83caabd7350a5009b148d2907baa78dbdffbe32f50d16e813a4093f58b48ab6d";
 #else
-constexpr auto decoderPath = "../.local/digital/bin/dsd-neo";
+constexpr auto decoderPath = "digital/bin/dsd-neo";
 constexpr auto decoderHash = "a1353f032e895f9e03ece5c1279eb4fe1d784797634a8a4da2f59e89ce6017dd";
 #endif
 } // namespace
@@ -61,8 +62,7 @@ Digital::Digital(Mode mode) : state(std::make_unique<State>()) {
     if (!spec.flag)
         throw std::invalid_argument("Digitalmodus fehlt");
     s.channels = mode == Mode::DMR || mode == Mode::P25P2 ? 2 : 1;
-    QDir base(QCoreApplication::applicationDirPath());
-    QFile exe(base.absoluteFilePath(decoderPath));
+    QFile exe(hardwareDirectory().absoluteFilePath(decoderPath));
     if (!exe.open(QIODevice::ReadOnly) ||
         QCryptographicHash::hash(exe.readAll(), QCryptographicHash::Sha256).toHex() != decoderHash)
         throw std::runtime_error("Geprüftes DSD-neo fehlt oder weicht ab.");

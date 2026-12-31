@@ -1,13 +1,38 @@
 # VectorRF als Einzeldatei
 
-Nach dem Paketbau liegt in `dist/` eine startbare Datei für die jeweilige Plattform. Diese Dateien sind im Quellpaket nicht enthalten. Qt, UHD, die geprüften Board-Dateien und der jeweilige Digitalfunk-Decoder sind enthalten. Kopiere keine privaten Einstellungen, Schlüssel oder Aufnahmen mit. Die [lokale API](api.md) ist eingebaut und standardmäßig aus. Der Python-Client und die MCP-Brücke sind separate, optionale Werkzeuge.
+Die [Vorabversion 0.1.0](https://github.com/X105GHM/VektorRF/releases/tag/v0.1.0) enthält je eine startbare Datei für Windows und Linux. Qt, UHD und die benötigten Laufzeitbibliotheken sind gebündelt. Die [lokale API](api.md) ist standardmäßig aus.
+
+Zum Ausprobieren ohne Board die zugehörige Datei `FPGA-Testsignal.vrf` herunterladen. **VRF1 öffnen** wählen und die Eingangsrate auf 8 MS/s stellen. Die Datei enthält zehn simulierte Pakete der [VHDL-Testbench](phase2.md). Das erste zeigt einen Ton bei +570,3125 kHz mit etwa −6,02 dBFS. Der normale Start ohne eingerichtete Hardware meldet eine fehlende Seriennummer. Die Datei lässt sich trotzdem öffnen.
+
+<a id="hardware"></a>
+## Hardware für den Download einrichten
+
+Für den Empfang mit dem geprüften **LibreSDR B220 Mini** sind die passenden Geräte-Images separat erforderlich. Ein generisches B210-Image ist ungeeignet. Vor dem Anschluss [Board und Referenzdateien prüfen](audit.md) und die [Bitstream-Prüfsumme](board-fft.md#laden-und-wiederherstellen) vergleichen. Das Programm akzeptiert nur die geprüften Dateien.
+
+1. VectorRF beenden. Im Benutzerprofil den folgenden Ordner anlegen. Unter Windows `%LOCALAPPDATA%\VectorRF\hardware` in die Adresszeile des Explorers eingeben. Unter Linux gilt `~/.config/VectorRF/hardware` oder `$XDG_CONFIG_HOME/VectorRF/hardware`.
+2. In `board-serial.txt` nur die Seriennummer des eigenen, geprüften Boards eintragen. Zulässig sind 1 bis 40 ASCII-Buchstaben und Ziffern. Als einfache Textdatei speichern.
+3. Die geprüften Dateien wie unten gezeigt ablegen. Bei einem vorhandenen privaten Entwicklungsaufbau entsprechen diese vier Dateien ihren Gegenstücken unter `.local/`.
+4. Andere SDR-Anwendungen schließen, USB anschließen und VectorRF neu starten. Für eine erste Messung im folgenden Beispiel die zum Betriebssystem passende Befehlszeile verwenden.
+
+```text
+hardware/
+├── board-serial.txt
+├── fpga/
+│   └── vectorrf_reduced.bin
+└── reference/
+    └── B220-Images/
+        ├── usrp_b200_fw.hex
+        └── usrp_b210_fpga.bin
+```
+
+Die App liest die Nummer einmal pro Start und prüft die Geräteidentität und die Image-Prüfsummen vor dem Empfang. Der FPGA wird flüchtig geladen. Für die optionalen [DSD-neo-Profile](voice.md) wird ein separat eingerichteter, geprüfter Decoder unter `hardware/digital/bin/` mit seinen Bibliotheken benötigt. Die analogen Profile und FreeDV funktionieren ohne diesen Zusatz.
 
 ## Windows x64
 
 `VectorRF.exe` per Doppelklick öffnen oder in PowerShell mit einem Messbereich starten.
 
 ```powershell
-.\dist\VectorRF.exe --center 342.5MHz --span 35MHz
+.\VectorRF.exe --center 342.5MHz --span 35MHz
 ```
 
 Der Starter entpackt die Laufzeitdateien in einen zufällig benannten Unterordner von `%LOCALAPPDATA%`, prüft die Dateiinhalte und startet die Anwendung. Beim normalen Beenden entfernt er den Ordner wieder. Nach einem erzwungenen Abbruch können Dateien zurückbleiben. Es gibt keinen Installationsassistenten, keine Änderung des systemweiten Suchpfads und keinen automatischen Treiberwechsel.
@@ -25,13 +50,43 @@ chmod +x VectorRF-x86_64.AppImage
 
 Ohne FUSE mit `./VectorRF-x86_64.AppImage --appimage-extract-and-run` starten. Für den Betrieb ohne Root-Rechte müssen die USB-Berechtigungen zum Board passen. Hinweise liefern die [UHD-Transportdokumentation](https://files.ettus.com/manual/page_transport.html) und die [AppImage-Dokumentation](https://docs.appimage.org/user-guide/troubleshooting/fuse.html).
 
-## Gerät und Einstellungen
-
-Der Hardwarezugriff prüft die konfigurierte Seriennummer, die Geräteidentität und die Image-Prüfsummen. Die Seriennummer aus `.local/board-serial.txt` ist im Programm enthalten. Einen persönlichen Build daher privat halten. Eine Installation auf einem anderen PC schaltet weitere SDR-Modelle nicht frei. Der FPGA wird flüchtig geladen.
+## Einstellungen und Updates
 
 Die Einzeldateien speichern `receiver.ini` über Qt im Benutzerprofil, typischerweise unter `%LOCALAPPDATA%\VectorRF` bzw. `~/.config/VectorRF`. Die Entwicklungsversion behält `.local/receiver.ini`. Vorhandene Presets werden nicht automatisch kopiert. Für ein Update die Anwendung schließen und die ausführbare Datei ersetzen.
 
-## Pakete neu bauen
+## Öffentliche Pakete bauen
+
+Der Schalter `VECTORRF_PUBLIC_PACKAGE` verhindert das Einlesen der privaten Board-Seriennummer zur Build-Zeit. Beide Paketwerkzeuge erwarten mit `--public` das separate Build-Verzeichnis und schreiben nach `dist/public/`. Die Lizenzarchive entstehen im jeweiligen Build-Verzeichnis. Die öffentlichen Pakete enthalten weder Board-Dateien noch DSD-neo.
+
+Unter Windows die [Build-Umgebung](bedienung.md#build) in einer x64 Developer PowerShell einrichten. Für den Testlauf müssen die DLL- und Qt-Plugin-Pfade gesetzt sein.
+
+```powershell
+if (!$env:RADIO_LIB) { $env:RADIO_LIB = "$HOME\radioconda\Library" }
+$env:PATH = "$env:RADIO_LIB\bin;$env:PATH"
+$env:QT_PLUGIN_PATH = "$env:RADIO_LIB\lib\qt6\plugins"
+python -m pip install --target build/pack-python pefile==2024.8.26
+cmake -S . -B build-public -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:RADIO_LIB" -DVECTORRF_PUBLIC_PACKAGE=ON
+cmake --build build-public -j 6
+ctest --test-dir build-public --output-on-failure
+python packaging/windows.py --public
+```
+
+Unter Linux die [Ubuntu-Pakete](#linux) und die dort angegebene AppImage-Laufzeit bereitstellen.
+
+```bash
+cmake -S . -B build-linux-public -G Ninja -DCMAKE_BUILD_TYPE=Release -DVECTORRF_PUBLIC_PACKAGE=ON
+cmake --build build-linux-public -j 6
+ctest --test-dir build-linux-public --output-on-failure
+python3 packaging/linux.py --public
+```
+
+### Release-Dateien zusammenstellen
+
+Nach beiden Builds die [FPGA-Simulation](phase2.md) ausführen. Die [Lizenz der verwendeten AppImage-Laufzeit](https://raw.githubusercontent.com/AppImage/type2-runtime/fedfad5/LICENSE) unverändert unter `build-linux-public/AppImage-LICENSE` speichern. `python packaging/release.py` prüft die Testdatei und den Lizenztext, fasst die Lizenzarchive zusammen und schreibt die Prüfsummen nach `dist/public/`. Nur die beiden öffentlichen Programme, die Testdatei, das Lizenzarchiv und die Prüfsummen für den Release auswählen.
+
+## Persönliche Pakete für das eigene Board
+
+**Diese Builds privat halten.** Sie enthalten die Seriennummer aus `.local/board-serial.txt`, Board-Images und den lokalen Digitalfunk-Decoder. Die Ausgaben liegen direkt in `dist/`.
 
 Für Live-Betrieb zuerst die [Gerätekonfiguration](bedienung.md#geraet) einrichten. Beide Builds benötigen die im Projekt lokal gesicherten Referenzdateien und den geprüften Bitstream. `packaging/assets.py` prüft die SHA-256-Werte. Bei Änderungen zuerst Kompatibilität und Prüfsummen in der Anwendung und im Paketbau abgleichen.
 
@@ -62,8 +117,15 @@ python3 packaging/linux.py
 
 Der Paketbau erwartet die archivierte [AppImage-Laufzeit](https://github.com/AppImage/type2-runtime/releases) unter `.local/runtime-x86_64` und das [DSD-neo-AppImage](https://github.com/arancormonk/dsd-neo/releases) unter `.local/dsd-neo-linux.AppImage`. Die beiden lokalen Dateien aufbewahren. Die Upstream-Builds können sich ändern. Die geprüften Hashes stehen in `packaging/linux.py` und `src/dsp/digital.cpp`.
 
+<a id="quellen"></a>
+## Quellen und Lizenzhinweise
+
+Der [Release](https://github.com/X105GHM/VektorRF/releases/tag/v0.1.0) enthält die Quellarchive des zugehörigen Git-Tags und die Datei `ThirdParty.zip`. Darin liegen die Lizenzhinweise der eingebundenen Komponenten sowie die Paketlisten für die beiden Systeme.
+
+- Unter Windows nennt `windows-packages.txt` die genauen conda-forge-Pakete und Quellarchive. Die Paketarchive enthalten unter `info/recipe` die Build-Anweisungen, Prüfsummen und Patches. Der verwendete Qt-Quellstand ist auch im [Qt-Archiv](https://download.qt.io/archive/qt/6.8/6.8.2/single/) verfügbar.
+- Unter Linux enthält `linux-packages.txt` die Ubuntu-Quellpakete mit Version und Bezugsadresse. Die [AppImage-Laufzeit](https://github.com/AppImage/type2-runtime/tree/fedfad5) ist separat verfügbar.
+- `SHA256SUMS.txt` enthält SHA-256 für die manuell hochgeladenen Dateien. Unter Windows mit `Get-FileHash .\VectorRF.exe` vergleichen. Unter Linux im Downloadordner `sha256sum --ignore-missing -c SHA256SUMS.txt` verwenden.
+
 ## Testumfang
 
-Windows wurde mit dem realen B220 Mini und ohne Radioconda im Suchpfad getestet. Unter Linux wurden die Oberfläche unter virtuellem X11, der API-Zugriff und sieben IQ-Testaufnahmen mit dem verpackten Decoder geprüft. Für USB-Empfang, physische Audioausgabe, OpenCL und den regulären FUSE-Start steht der Test auf nativer Linux-Hardware aus.
-
-Beide Dateien sind lokale Testbuilds. Vor einer öffentlichen Weitergabe die Hinweise im [Hardware-Audit](audit.md), die mitgelieferten Lizenztexte, die Quellenbereitstellung für Drittkomponenten und die Weitergaberechte an den Board-Dateien prüfen.
+Die Windows-Vorabversion wurde mit einem B220 Mini sowie mit fehlender und ungültiger Konfiguration geprüft. Die Linux-Prüfung unter Ubuntu 24.04 in WSL umfasst die automatisierten Tests und den Offline-Start unter virtuellem X11. USB-Empfang, physische Audioausgabe und der FUSE-Start auf nativer Linux-Hardware stehen noch aus.

@@ -1,4 +1,5 @@
 #include "device/reference.h"
+#include "device/profile.h"
 #include "gui/display.h"
 #include "local_api.h"
 #include "gui/pages.h"
@@ -117,10 +118,13 @@ QPixmap logo() {
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
     app.setStyle("Fusion");
+#ifdef VECTORRF_PUBLIC_PACKAGE
+    constexpr bool portable = true;
+#else
     const bool portable = qEnvironmentVariableIsSet("VECTORRF_PORTABLE");
+#endif
     if (portable) {
-        QDir bin(QCoreApplication::applicationDirPath());
-        auto images = bin.absoluteFilePath("../.local/reference/B220-Images");
+        auto images = hardwareDirectory().absoluteFilePath("reference/B220-Images");
         qputenv("UHD_IMAGES_DIR", QDir::cleanPath(images).toLocal8Bit());
     }
     if (*boardSerial() && qEnvironmentVariableIsEmpty("VECTORRF_SERIAL"))

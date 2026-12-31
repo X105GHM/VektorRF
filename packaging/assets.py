@@ -1,5 +1,6 @@
-"""Only packaged, verified board files. Never copy a developer's .local directory."""
+"""Keep the public release separate from device-bound local packages."""
 
+import argparse
 from hashlib import sha256
 from pathlib import Path
 
@@ -20,3 +21,22 @@ def checked(path, expected):
 def board_files():
     for name, digest in images.items():
         yield ".local/" + name, checked(root / ".local" / name, digest)
+
+
+def package_paths(build_name, binary, filename):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--public", action="store_true", help="Exclude board files and DSD-neo")
+    public = parser.parse_args().public
+    build = root / (build_name + "-public" if public else build_name)
+    exe = build / binary
+    dest = root / "dist"
+    if public:
+        cache = (build / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
+        if (
+            "VECTORRF_PUBLIC_PACKAGE:BOOL=ON" not in cache
+            or b"board-serial.txt" not in exe.read_bytes()
+        ):
+            raise ValueError("Rebuild with -DVECTORRF_PUBLIC_PACKAGE=ON before packaging")
+        dest /= "public"
+    dest.mkdir(parents=True, exist_ok=True)
+    return public, exe, dest / filename

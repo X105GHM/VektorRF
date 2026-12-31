@@ -7,7 +7,7 @@ Diese Anleitung führt von der ersten Messung bis zur gespeicherten IQ-Aufnahme.
 <a id="build"></a>
 ## 1. Bauen und ohne Board ausprobieren
 
-Wer bereits eine für sein Gerät eingerichtete Einzeldatei besitzt, kann direkt zur [ersten Messung](#start) springen. Die [Hinweise zu EXE und AppImage](portable.md) beschreiben Treiber, Start und Speicherorte.
+Bei einer [heruntergeladenen Einzeldatei](portable.md#hardware) die Board-Dateien im Benutzerprofil einrichten und zur [ersten Messung](#start) springen. Die [Hinweise zu EXE und AppImage](portable.md) beschreiben Treiber, Start und Speicherorte.
 
 ### Windows x64
 
@@ -54,7 +54,7 @@ powershell.exe -NoProfile -File tools\fpga.ps1 -Task Sim
 
 Der geprüfte Aufbau verwendet ein LibreSDR B220 Mini mit B210-Profil, internem Takt und USB 3. Der Profilname allein belegt keine kompatible FPGA-Pinbelegung. Vor dem ersten Betrieb [Board-Revision und Referenzdateien](audit.md) sowie den [geprüften Bitstream](board-fft.md#laden-und-wiederherstellen) vergleichen.
 
-Die folgenden Dateien gehören ausschließlich in den lokalen Projektordner. Sie sind im Quellpaket nicht enthalten.
+Bei einem eigenen Standard-Build gehören die folgenden Dateien in den lokalen Projektordner. Für den [öffentlichen Download](portable.md#hardware) gilt stattdessen der Ordner `hardware` im Benutzerprofil. Die Dateien sind im Quellpaket nicht enthalten.
 
 ```text
 .local/
@@ -69,7 +69,7 @@ Die folgenden Dateien gehören ausschließlich in den lokalen Projektordner. Sie
 
 1. Die beiden gesicherten Originaldateien und den geprüften VectorRF-Bitstream bereitstellen. Mit `Get-FileHash .local\reference\B220-Images\*, .local\fpga\*.bin` die SHA-256-Werte mit den verlinkten Berichten vergleichen. Ein abweichender Eigenbau erfordert eine eigene Validierung.
 2. Die Seriennummer des geprüften Boards als einzelne Zeile in `.local/board-serial.txt` eintragen. Zulässig sind 1 bis 40 ASCII-Buchstaben und Ziffern. Als ASCII oder UTF-8 ohne BOM speichern.
-3. Den Build aus Abschnitt 1 einschließlich CMake-Konfiguration wiederholen. Die Seriennummer wird einkompiliert. Programme aus diesem Build enthalten sie ebenfalls. Ohne die Datei bleiben die Offline-Funktionen verfügbar.
+3. Den Build aus Abschnitt 1 einschließlich CMake-Konfiguration wiederholen. Beim eigenen Standard-Build wird die Seriennummer einkompiliert. Programme aus diesem Build enthalten sie ebenfalls. Ohne die Datei bleiben die Offline-Funktionen verfügbar.
 4. Unter Windows den WinUSB-Treiber prüfen, unter Linux den USB-Zugriff des Benutzerkontos. Andere UHD-Anwendungen schließen. Den Empfänger direkt an einen USB-3-Port anschließen.
 
 VectorRF prüft die Images vor dem Laden. Für das Spektrum lädt UHD die FPGA-Konfiguration flüchtig. USB-Test, Funkimpulse, Protokollanalyse und VNA verwenden die Referenzkonfiguration. Ein Moduswechsel kann daher einige Sekunden dauern. Flash und EEPROM bleiben unverändert.
@@ -289,7 +289,7 @@ Die letzte Zeile schreibt alle 500 ms ein JSON-Ergebnis. **Strg+C** beendet die 
 
 | Beobachtung | Nächster Schritt |
 | --- | --- |
-| „Kein Board konfiguriert“ | Datei `.local/board-serial.txt` prüfen und erneut mit CMake konfigurieren und bauen. Ein Neustart allein genügt nicht. |
+| „Kein Board konfiguriert“ | Beim Standard-Build `.local/board-serial.txt` prüfen und erneut bauen. Beim Download `hardware/board-serial.txt` im Benutzerprofil prüfen und neu starten. |
 | „B220 Mini fehlt oder ist belegt“ | Andere Empfänger schließen. Board, Treiber und Seriennummer prüfen. Bei blockiertem Zugriff die App schließen und USB neu verbinden. |
 | Ein Image fehlt oder weicht ab | Pfade und SHA-256 mit den [Referenzwerten](audit.md) und dem [FPGA-Bericht](board-fft.md#laden-und-wiederherstellen) vergleichen. |
 | Nach dem Zoomen fehlt ein Signal | Die neuen Achsengrenzen prüfen. Für eine Gegenprobe **F2 → Digitaler Zoom** ausschalten und den Center leicht verschieben. [Messbeispiel 325 bis 360 MHz](board-fft.md#digitaler-zoom) |
