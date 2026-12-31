@@ -22,156 +22,184 @@
 #include <algorithm>
 #include <memory>
 
-namespace {
-using namespace protocol;
-const auto cyan = QColor("#58dbe3"), muted = QColor("#93abc2");
-const QByteArray defaults = R"([
+namespace
+{
+    using namespace protocol;
+    const auto cyan = QColor("#58dbe3"), muted = QColor("#93abc2");
+    const QByteArray defaults = R"([
   {"name":"Temperatur", "type":"int16_t", "offset":0, "scale":0.01, "unit":"°C"},
   {"name":"Spannung", "type":"uint16_t", "offset":2, "unit":"mV"},
   {"name":"Aktiv", "type":"bool", "offset":4}
 ])";
 
-class Table : public QAbstractTableModel {
-public:
-    Frames rows;
-    QStringList names{"Zeit / s", "Kanal",  "Typ",   "Sender", "Empfänger", "Seq",
-                      "Byte",     "Mbit/s", "Pegel", "FCS",    "Details"};
-    int rowCount(const QModelIndex& = {}) const override { return int(rows.size()); }
-    int columnCount(const QModelIndex& = {}) const override { return int(names.size()); }
-    QVariant headerData(int i, Qt::Orientation dir, int role) const override {
-        if (role == Qt::DisplayRole && dir == Qt::Horizontal)
-            return names[i];
-        return {};
-    }
-    QVariant data(const QModelIndex& idx, int role) const override {
-        const auto& f = rows[idx.row()];
-        if (role == Qt::ForegroundRole) {
-            if (f.fcs == Fcs::Bad)
-                return QColor("#ff9279");
-            if (idx.column() == 2)
-                return f.kind == "ESP-NOW" ? cyan : QColor("#f3c171");
+    class Table : public QAbstractTableModel
+    {
+    public:
+        Frames rows;
+        QStringList names{"Zeit / s", "Kanal", "Typ", "Sender", "Empfänger", "Seq", "Byte", "Mbit/s", "Pegel", "FCS", "Details"};
+
+        int rowCount(const QModelIndex& = {}) const override
+        {
+            return int(rows.size());
         }
-        if (role != Qt::DisplayRole && role != Qt::ToolTipRole)
+
+        int columnCount(const QModelIndex& = {}) const override
+        {
+            return int(names.size());
+        }
+
+        QVariant headerData(int i, Qt::Orientation dir, int role) const override
+        {
+            if (role == Qt::DisplayRole && dir == Qt::Horizontal)
+                return names[i];
             return {};
-        switch (idx.column()) {
-        case 0:
-            return QString::number(f.rx.seconds, 'f', 6);
-        case 1:
-            return f.rx.channel ? QString::number(f.rx.channel) : "–";
-        case 2:
-            return f.kind;
-        case 3:
-            return f.source;
-        case 4:
-            return f.destination;
-        case 5:
-            return f.sequence;
-        case 6:
-            return f.bytes;
-        case 7:
-            return f.rx.mbps ? QString::number(f.rx.mbps) : "–";
-        case 8:
-            return std::isfinite(f.rx.level)
-                       ? QString::number(f.rx.level, 'f', 1) + (f.rx.dbm ? " dBm" : " dBFS")
-                       : "–";
-        case 9:
-            return f.fcs == Fcs::Good ? "OK" : f.fcs == Fcs::Bad ? "Fehler" : "–";
-        case 10:
-            return f.info;
         }
-        return {};
-    }
-    void filter(const Frames& all, QString kind, QString mac) {
-        beginResetModel();
-        rows.clear();
-        for (auto& f : all)
-            if (f.matches(kind, mac))
-                rows.push_back(f);
-        endResetModel();
-    }
-};
 
-class Graph : public QWidget {
-public:
-    QString title, axis;
-    std::vector<double> series;
-    std::vector<IQ> dots;
-    Graph() { setMinimumSize(220, 135); }
-    void paintEvent(QPaintEvent*) override {
-        QPainter p(this);
-        p.fillRect(rect(), QColor("#0d1926"));
-        p.setRenderHint(QPainter::Antialiasing);
-        QRectF area = QRectF(rect()).adjusted(68, 39, -20, -32);
-        p.setPen(cyan);
-        p.drawText(16, 23, title);
-        p.setPen(muted);
-        p.drawText(rect().adjusted(0, 0, 0, -6), Qt::AlignHCenter | Qt::AlignBottom, axis);
-        if (!dots.empty()) {
-            double length = std::min(area.width(), area.height());
-            auto c = area.center();
-            p.drawLine(c - QPointF(length / 2, 0), c + QPointF(length / 2, 0));
-            p.drawLine(c - QPointF(0, length / 2), c + QPointF(0, length / 2));
-            float peak = 1e-12f;
-            for (auto z : dots)
-                peak = std::max(peak, std::abs(z));
-            p.setPen(QPen(cyan, 3));
-            for (auto z : dots)
-                p.drawPoint(c + QPointF(z.real(), -z.imag()) * (length * .48 / peak));
-            return;
+        QVariant data(const QModelIndex& idx, int role) const override
+        {
+            const auto& f = rows[idx.row()];
+            if (role == Qt::ForegroundRole)
+            {
+                if (f.fcs == Fcs::Bad)
+                    return QColor("#ff9279");
+                if (idx.column() == 2)
+                    return f.kind == "ESP-NOW" ? cyan : QColor("#f3c171");
+            }
+            if (role != Qt::DisplayRole && role != Qt::ToolTipRole)
+                return {};
+            switch (idx.column())
+            {
+                case 0:
+                    return QString::number(f.rx.seconds, 'f', 6);
+                case 1:
+                    return f.rx.channel ? QString::number(f.rx.channel) : "–";
+                case 2:
+                    return f.kind;
+                case 3:
+                    return f.source;
+                case 4:
+                    return f.destination;
+                case 5:
+                    return f.sequence;
+                case 6:
+                    return f.bytes;
+                case 7:
+                    return f.rx.mbps ? QString::number(f.rx.mbps) : "–";
+                case 8:
+                    return std::isfinite(f.rx.level) ? QString::number(f.rx.level, 'f', 1) + (f.rx.dbm ? " dBm" : " dBFS") : "–";
+                case 9:
+                    return f.fcs == Fcs::Good ? "OK" : f.fcs == Fcs::Bad ? "Fehler" : "–";
+                case 10:
+                    return f.info;
+            }
+            return {};
         }
-        if (series.empty()) {
-            p.drawText(area, Qt::AlignCenter, "Keine Messwerte");
-            return;
+
+        void filter(const Frames& all, QString kind, QString mac)
+        {
+            beginResetModel();
+            rows.clear();
+            for (auto& f : all)
+                if (f.matches(kind, mac))
+                    rows.push_back(f);
+            endResetModel();
         }
-        auto [low, high] = std::minmax_element(series.begin(), series.end());
-        double lo = *low, hi = *high;
-        if (lo == hi) {
-            lo -= 1;
-            hi += 1;
+    };
+
+    class Graph : public QWidget
+    {
+    public:
+        QString title, axis;
+        std::vector<double> series;
+        std::vector<IQ> dots;
+
+        Graph()
+        {
+            setMinimumSize(220, 135);
         }
-        for (int k = 0; k <= 4; k++) {
-            double y = area.top() + area.height() * k / 4;
-            p.setPen(QColor("#24394e"));
-            p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
+
+        void paintEvent(QPaintEvent*) override
+        {
+            QPainter p(this);
+            p.fillRect(rect(), QColor("#0d1926"));
+            p.setRenderHint(QPainter::Antialiasing);
+            QRectF area = QRectF(rect()).adjusted(68, 39, -20, -32);
+            p.setPen(cyan);
+            p.drawText(16, 23, title);
             p.setPen(muted);
-            p.drawText(QRectF(0, y - 10, 61, 20), Qt::AlignRight | Qt::AlignVCenter,
-                       QString::number(hi - (hi - lo) * k / 4, 'g', 4));
+            p.drawText(rect().adjusted(0, 0, 0, -6), Qt::AlignHCenter | Qt::AlignBottom, axis);
+            if (!dots.empty())
+            {
+                double length = std::min(area.width(), area.height());
+                auto c = area.center();
+                p.drawLine(c - QPointF(length / 2, 0), c + QPointF(length / 2, 0));
+                p.drawLine(c - QPointF(0, length / 2), c + QPointF(0, length / 2));
+                float peak = 1e-12f;
+                for (auto z : dots)
+                    peak = std::max(peak, std::abs(z));
+                p.setPen(QPen(cyan, 3));
+                for (auto z : dots)
+                    p.drawPoint(c + QPointF(z.real(), -z.imag()) * (length * .48 / peak));
+                return;
+            }
+            if (series.empty())
+            {
+                p.drawText(area, Qt::AlignCenter, "Keine Messwerte");
+                return;
+            }
+            auto [low, high] = std::minmax_element(series.begin(), series.end());
+            double lo = *low, hi = *high;
+            if (lo == hi)
+            {
+                lo -= 1;
+                hi += 1;
+            }
+            for (int k = 0; k <= 4; k++)
+            {
+                double y = area.top() + area.height() * k / 4;
+                p.setPen(QColor("#24394e"));
+                p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
+                p.setPen(muted);
+                p.drawText(QRectF(0, y - 10, 61, 20), Qt::AlignRight | Qt::AlignVCenter, QString::number(hi - (hi - lo) * k / 4, 'g', 4));
+            }
+            QPolygonF line;
+            for (size_t i = 0; i < series.size(); i++)
+            {
+                line << QPointF(area.left() + area.width() * i / std::max<size_t>(1, series.size() - 1),
+                    area.bottom() - area.height() * ((series[i] - lo) / (hi - lo)));
+            }
+            p.setPen(QPen(cyan, 2));
+            p.drawPolyline(line);
+            p.setBrush(cyan);
+            p.drawEllipse(line.last(), 3, 3);
         }
-        QPolygonF line;
-        for (size_t i = 0; i < series.size(); i++) {
-            line << QPointF(area.left() + area.width() * i / std::max<size_t>(1, series.size() - 1),
-                            area.bottom() - area.height() * ((series[i] - lo) / (hi - lo)));
-        }
-        p.setPen(QPen(cyan, 2));
-        p.drawPolyline(line);
-        p.setBrush(cyan);
-        p.drawEllipse(line.last(), 3, 3);
-    }
-};
+    };
 
-QPlainTextEdit* output() {
-    auto* text = new QPlainTextEdit;
-    text->setReadOnly(true);
-    return text;
-}
-QString dump(const QByteArray& bytes) {
-    QString text;
-    for (int i = 0; i < bytes.size(); i += 16) {
-        auto row = bytes.mid(i, 16);
-        auto hex = row.toHex(' ').toUpper();
-        for (char& c : row)
-            if (c < 32 || c > 126)
-                c = '.';
-        text += QString("%1   %2   %3\n")
-                    .arg(i, 4, 16, QChar('0'))
-                    .arg(QString::fromLatin1(hex), -47)
-                    .arg(QString::fromLatin1(row));
+    QPlainTextEdit* output()
+    {
+        auto* text = new QPlainTextEdit;
+        text->setReadOnly(true);
+        return text;
     }
-    return text;
-}
+
+    QString dump(const QByteArray& bytes)
+    {
+        QString text;
+        for (int i = 0; i < bytes.size(); i += 16)
+        {
+            auto row = bytes.mid(i, 16);
+            auto hex = row.toHex(' ').toUpper();
+            for (char& c : row)
+                if (c < 32 || c > 126)
+                    c = '.';
+            text += QString("%1   %2   %3\n").arg(i, 4, 16, QChar('0')).arg(QString::fromLatin1(hex), -47).arg(QString::fromLatin1(row));
+        }
+        return text;
+    }
 } // namespace
 
-class ProtocolPage final : public MeasurementPage {
+class ProtocolPage final : public MeasurementPage
+{
     Table model;
     PeerKey session;
     QSettings prefs{"VectorRF", "VectorRF"};
@@ -185,13 +213,16 @@ class ProtocolPage final : public MeasurementPage {
 
 public:
     ProtocolPage(QWidget* parent, bool simulation, bool preview);
-    ~ProtocolPage() override {
+
+    ~ProtocolPage() override
+    {
         tick.stop();
         stream.reset();
     }
 };
 
-ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : MeasurementPage(parent) {
+ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : MeasurementPage(parent)
+{
 
     this->setWindowTitle("VectorRF    /    Protocol Analyzer");
     this->resize(1330, 810);
@@ -206,12 +237,14 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 14, 16, 12);
     layout->setSpacing(10);
-    auto bar = [=, this] {
+    auto bar = [=, this]
+    {
         auto* row = new QHBoxLayout;
         layout->addLayout(row);
         return row;
     };
-    auto button = [](QString text) {
+    auto button = [](QString text)
+    {
         auto* b = new QPushButton(text);
         b->setAutoDefault(false);
         return b;
@@ -226,9 +259,9 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
     top->addStretch();
     auto* source = new QComboBox;
     source->addItem("B220 Mini · RX");
-#ifdef VECTORRF_TEST
-    source->addItem("Simulation");
-#endif
+    #ifdef VECTORRF_TEST
+        source->addItem("Simulation");
+    #endif
     source->setCurrentIndex(simulation ? 1 : 0);
     top->addWidget(source);
     auto* channel = new QComboBox;
@@ -278,7 +311,8 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
     layout->addWidget(table, 11);
     auto* tabs = new QTabWidget;
     layout->addWidget(tabs, 9);
-    auto page = [=, this](QString title) {
+    auto page = [=, this](QString title)
+    {
         auto* w = new QWidget;
         auto* row = new QHBoxLayout(w);
         row->setContentsMargins(0, 10, 0, 0);
@@ -347,9 +381,11 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
     status->setTextFormat(Qt::PlainText);
     layout->addWidget(status);
 
-    auto detail = [=, this] {
+    auto detail = [=, this]
+    {
         int row = table->currentIndex().row();
-        if (row < 0 || row >= model.rowCount()) {
+        if (row < 0 || row >= model.rowCount())
+        {
             variables->clear();
             hex->clear();
             return;
@@ -360,20 +396,24 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
             info += "FCS fehlerhaft";
         else if (f.kind == "Geschützt")
             info += "Inhalt geschützt";
-        else if (f.kind == "ESP-NOW") {
+        else if (f.kind == "ESP-NOW")
+        {
             for (auto& def : fields)
                 info += def.name.leftJustified(18) + "  " + def.read(f.payload).text + " " + def.unit + "\n";
         }
         variables->setPlainText(info);
         hex->setPlainText(f.payload.isEmpty() ? "Keine offenen Nutzdaten" : dump(f.payload));
     };
-    auto plot = [=, this] {
+    auto plot = [=, this]
+    {
         graph->series.clear();
         int i = field->currentIndex();
-        if (i >= 0 && i < int(fields.size())) {
+        if (i >= 0 && i < int(fields.size()))
+        {
             const auto& def = fields[i];
             graph->title = def.name + "   " + def.unit;
-            for (auto it = model.rows.rbegin(); it != model.rows.rend() && graph->series.size() < 256; it++) {
+            for (auto it = model.rows.rbegin(); it != model.rows.rend() && graph->series.size() < 256; it++)
+            {
                 if (it->kind != "ESP-NOW")
                     continue;
                 auto v = def.read(it->payload);
@@ -384,7 +424,8 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
         }
         graph->update();
     };
-    auto loadSchema = [=, this](const QByteArray& bytes) {
+    auto loadSchema = [=, this](const QByteArray& bytes)
+    {
         fields = schema(bytes);
         field->clear();
         for (auto& def : fields)
@@ -393,30 +434,42 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
         plot();
     };
     auto saved = preview ? defaults : prefs.value("protocol/schema", defaults).toByteArray();
-    try {
+    try
+    {
         loadSchema(saved);
-    } catch (const std::invalid_argument&) {
+    }
+    catch (const std::invalid_argument&)
+    {
         saved = defaults;
         loadSchema(saved);
     }
     editor->setPlainText(QString::fromUtf8(saved));
-    QObject::connect(apply, &QPushButton::clicked, [=, this] {
-        try {
-            auto bytes = editor->toPlainText().toUtf8();
-            loadSchema(bytes);
-            if (!preview)
-                prefs.setValue("protocol/schema", bytes);
-            tabs->setCurrentIndex(0);
-        } catch (const std::exception& e) {
-            QMessageBox::warning(this, "Decoder", QString::fromUtf8(e.what()));
-        }
-    });
+    QObject::connect(apply, &QPushButton::clicked,
+        [=, this]
+        {
+            try
+            {
+                auto bytes = editor->toPlainText().toUtf8();
+                loadSchema(bytes);
+                if (!preview)
+                    prefs.setValue("protocol/schema", bytes);
+                tabs->setCurrentIndex(0);
+            }
+            catch (const std::exception& e)
+            {
+                QMessageBox::warning(this, "Decoder", QString::fromUtf8(e.what()));
+            }
+        });
     QObject::connect(reset, &QPushButton::clicked,
-                     [=, this] { editor->setPlainText(QString::fromUtf8(defaults)); });
+        [=, this]
+        {
+            editor->setPlainText(QString::fromUtf8(defaults));
+        });
     QObject::connect(field, &QComboBox::currentIndexChanged, plot);
     QObject::connect(table->selectionModel(), &QItemSelectionModel::currentRowChanged, detail);
 
-    auto refresh = [=, this] {
+    auto refresh = [=, this]
+    {
         int selected = table->currentIndex().row();
         std::optional<Frame> pinned;
         if (selected >= 0 && selected + 1 < model.rowCount() && tick.isActive())
@@ -426,29 +479,33 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
         csv->setEnabled(n > 0);
         json->setEnabled(n > 0);
         int errors = 0;
-        struct Counts {
+        struct Counts
+        {
             int esp = 0, beacons = 0, total = 0, bad = 0;
         };
         QMap<int, Counts> summary;
-        for (const auto& f : model.rows) {
+        for (const auto& f : model.rows)
+        {
             auto& count = summary[f.rx.channel];
             count.total++;
             count.esp += f.kind == "ESP-NOW";
             count.beacons += f.kind == "Beacon";
-            if (f.fcs == Fcs::Bad) {
+            if (f.fcs == Fcs::Bad)
+            {
                 count.bad++;
                 errors++;
             }
         }
         double dt = n > 1 ? model.rows.back().rx.seconds - model.rows.front().rx.seconds : 0;
         stats->setText(QString("%1    ·    %2 / %3 Pakete    ·    %4 Pkt/s    ·    %5 FCS-Fehler")
-                           .arg(origin)
-                           .arg(n)
-                           .arg(total)
-                           .arg(dt > 0 ? QString::number((n - 1) / dt, 'f', 1) : "–")
-                           .arg(errors));
+                .arg(origin)
+                .arg(n)
+                .arg(total)
+                .arg(dt > 0 ? QString::number((n - 1) / dt, 'f', 1) : "–")
+                .arg(errors));
         QString overview = "Kanal      Pakete    ESP-NOW    Beacons    FCS-Fehler\n\n";
-        for (auto it = summary.cbegin(); it != summary.cend(); ++it) {
+        for (auto it = summary.cbegin(); it != summary.cend(); ++it)
+        {
             auto& c = it.value();
             overview += QString("%1 %2 %3 %4 %5\n")
                             .arg(it.key() ? QString::number(it.key()) : "–", 5)
@@ -458,13 +515,16 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
                             .arg(c.bad, 13);
         }
         channels->setPlainText(overview);
-        if (n) {
+        if (n)
+        {
             int target = n - 1;
-            if (pinned) {
-                for (int i = 0; i < n; i++) {
+            if (pinned)
+            {
+                for (int i = 0; i < n; i++)
+                {
                     auto& f = model.rows[i];
-                    if (f.rx.seconds == pinned->rx.seconds && f.source == pinned->source &&
-                        f.sequence == pinned->sequence) {
+                    if (f.rx.seconds == pinned->rx.seconds && f.source == pinned->source && f.sequence == pinned->sequence)
+                    {
                         target = i;
                         break;
                     }
@@ -479,31 +539,35 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
     };
     QObject::connect(kind, &QComboBox::currentIndexChanged, refresh);
     QObject::connect(mac, &QLineEdit::textChanged, refresh);
-    QObject::connect(useKey, &QPushButton::clicked, [=, this] {
-        auto bytes = secret->text().toLatin1();
-        bool ok = session.configure(peer->text(), bytes);
-        bytes.fill(0);
-        secret->clear();
-        if (!ok) {
-            QMessageBox::warning(
-                this, "LMK",
-                "Peer-MAC und exakt 32 Hex-Zeichen erforderlich. Bisherige Einstellung bleibt aktiv.");
-            return;
-        }
-        keyState->setText("LMK aktiv für " + session.peer());
-        for (auto& f : history)
-            session.apply(f);
-        refresh();
-    });
-    QObject::connect(removeKey, &QPushButton::clicked, [=, this] {
-        session.clear();
-        secret->clear();
-        keyState->setText("Keine LMK aktiv");
-        for (auto& f : history)
-            session.apply(f);
-        refresh();
-    });
-    auto state = [=, this] {
+    QObject::connect(useKey, &QPushButton::clicked,
+        [=, this]
+        {
+            auto bytes = secret->text().toLatin1();
+            bool ok = session.configure(peer->text(), bytes);
+            bytes.fill(0);
+            secret->clear();
+            if (!ok)
+            {
+                QMessageBox::warning(this, "LMK", "Peer-MAC und exakt 32 Hex-Zeichen erforderlich. Bisherige Einstellung bleibt aktiv.");
+                return;
+            }
+            keyState->setText("LMK aktiv für " + session.peer());
+            for (auto& f : history)
+                session.apply(f);
+            refresh();
+        });
+    QObject::connect(removeKey, &QPushButton::clicked,
+        [=, this]
+        {
+            session.clear();
+            secret->clear();
+            keyState->setText("Keine LMK aktiv");
+            for (auto& f : history)
+                session.apply(f);
+            refresh();
+        });
+    auto state = [=, this]
+    {
         bool running = tick.isActive();
         start->setText(running ? "Stopp" : "Start");
         source->setEnabled(!running);
@@ -518,7 +582,8 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
             text += "   ·   Simulierte Anwendungsdaten   ·   Kein Funkempfang";
         if (origin == "PCAP")
             text = "PCAP   ·   Zeit in Unix-Sekunden   ·   FCS „–“ bei unbekannter Prüfsumme";
-        if (origin == "B220 RX" || origin == "CF32") {
+        if (origin == "B220 RX" || origin == "CF32")
+        {
             text += QString("   ·   22 MS/s   ·   %1 s   ·   %2 PLCP   ·   %3 Lücken   ·   %4 verworfen   ·  "
                             " Belegung > −45 dBFS   %5 %")
                         .arg(rx.samples / 22e6, 0, 'f', 2)
@@ -530,7 +595,8 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
         status->setText(text);
     };
     QObject::connect(source, &QComboBox::currentIndexChanged, state);
-    auto clear = [=, this](QString label) {
+    auto clear = [=, this](QString label)
+    {
         table->setCurrentIndex({});
         table->setColumnWidth(0, label == "PCAP" ? 177 : 115);
         origin = label;
@@ -542,10 +608,13 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
         spectrum->update();
         symbols->update();
     };
-    auto update = [=, this] {
-        if (stream) {
+    auto update = [=, this]
+    {
+        if (stream)
+        {
             rx = stream->poll();
-            if (!rx.frames.empty()) {
+            if (!rx.frames.empty())
+            {
                 for (auto& f : rx.frames)
                     session.apply(f);
                 total += rx.frames.size();
@@ -557,14 +626,17 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
             symbols->dots = rx.constellation;
             spectrum->update();
             symbols->update();
-            if (rx.done) {
+            if (rx.done)
+            {
                 tick.stop();
                 stream.reset();
             }
-        } else {
-#ifdef VECTORRF_TEST
-            history.push_back(example(int(total++), channel->currentIndex() + 1));
-#endif
+        }
+        else
+        {
+            #ifdef VECTORRF_TEST
+                history.push_back(example(int(total++), channel->currentIndex() + 1));
+            #endif
         }
         if (history.size() > 4096)
             history.erase(history.begin(), history.end() - 4096);
@@ -575,89 +647,116 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
             QMessageBox::warning(this, "Empfang", rx.error);
     };
     QObject::connect(&tick, &QTimer::timeout, update);
-    auto begin = [=, this](QString path) {
+    auto begin = [=, this](QString path)
+    {
         bool demo = path.isEmpty() && source->currentIndex();
         clear(demo ? "Simulation" : path.isEmpty() ? "B220 RX" : "CF32");
-        if (demo) {
-#ifdef VECTORRF_TEST
-            for (int i = 0; i < 64; i++)
-                history.push_back(example(int(total++), channel->currentIndex() + 1));
-#endif
-        } else {
+        if (demo)
+        {
+            #ifdef VECTORRF_TEST
+                for (int i = 0; i < 64; i++)
+                    history.push_back(example(int(total++), channel->currentIndex() + 1));
+            #endif
+        }
+        else
+        {
             stream = std::make_unique<Stream>(channel->currentIndex() + 1, gain->value(), path);
         }
         tick.start(100);
         refresh();
         state();
     };
-    QObject::connect(start, &QPushButton::clicked, [=, this] {
-        if (tick.isActive()) {
-            tick.stop();
-            stream.reset();
-            state();
-        } else
-            begin({});
-    });
-    QObject::connect(open, &QPushButton::clicked, [=, this] {
-        auto path =
-            QFileDialog::getOpenFileName(this, "Eigene Aufnahme · CF32 mit 22 MS/s und gewähltem Kanal", {},
-                                         "Aufnahmen (*.pcap *.cap *.cf32)");
-        if (path.isEmpty())
-            return;
-        if (path.endsWith(".cf32", Qt::CaseInsensitive)) {
-            begin(path);
-            return;
-        }
-        try {
-            auto frames = readPcap(path);
-            clear("PCAP");
-            history = std::move(frames);
-            for (auto& f : history)
-                session.apply(f);
-            total = history.size();
-            refresh();
-            state();
-        } catch (const std::exception& e) {
-            QMessageBox::warning(this, "PCAP", QString::fromUtf8(e.what()));
-        }
-    });
-    auto save = [=, this](bool asJson) {
+    QObject::connect(start, &QPushButton::clicked,
+        [=, this]
+        {
+            if (tick.isActive())
+            {
+                tick.stop();
+                stream.reset();
+                state();
+            }
+            else
+                begin({});
+        });
+    QObject::connect(open, &QPushButton::clicked,
+        [=, this]
+        {
+            auto path = QFileDialog::getOpenFileName(
+                this, "Eigene Aufnahme · CF32 mit 22 MS/s und gewähltem Kanal", {}, "Aufnahmen (*.pcap *.cap *.cf32)");
+            if (path.isEmpty())
+                return;
+            if (path.endsWith(".cf32", Qt::CaseInsensitive))
+            {
+                begin(path);
+                return;
+            }
+            try
+            {
+                auto frames = readPcap(path);
+                clear("PCAP");
+                history = std::move(frames);
+                for (auto& f : history)
+                    session.apply(f);
+                total = history.size();
+                refresh();
+                state();
+            }
+            catch (const std::exception& e)
+            {
+                QMessageBox::warning(this, "PCAP", QString::fromUtf8(e.what()));
+            }
+        });
+    auto save = [=, this](bool asJson)
+    {
         auto rows = model.rows;
-        auto path = QFileDialog::getSaveFileName(this, "Gefilterte Pakete speichern", {},
-                                                 asJson ? "JSON (*.json)" : "CSV (*.csv)");
+        auto path = QFileDialog::getSaveFileName(this, "Gefilterte Pakete speichern", {}, asJson ? "JSON (*.json)" : "CSV (*.csv)");
         if (path.isEmpty())
             return;
-        try {
+        try
+        {
             saveFrames(path, rows, origin, asJson);
-        } catch (const std::exception& e) {
+        }
+        catch (const std::exception& e)
+        {
             QMessageBox::warning(this, "Export", QString::fromUtf8(e.what()));
         }
     };
-    QObject::connect(csv, &QPushButton::clicked, [=, this] { save(false); });
-    QObject::connect(json, &QPushButton::clicked, [=, this] { save(true); });
+    QObject::connect(csv, &QPushButton::clicked,
+        [=, this]
+        {
+            save(false);
+        });
+    QObject::connect(json, &QPushButton::clicked,
+        [=, this]
+        {
+            save(true);
+        });
     refresh();
     state();
-#ifdef VECTORRF_TEST
-    if (simulation)
-        begin({});
-    if (preview) {
-        tick.stop();
-        this->setAttribute(Qt::WA_DontShowOnScreen);
-        QTimer::singleShot(100, this, [=, this] {
-            bool ok = simulation && model.rowCount() == 64 && !graph->series.empty() &&
-                      hex->toPlainText().contains("0000");
-            ok = ok && this->grab().save(QCoreApplication::applicationDirPath() + "/protocol.png");
-            kind->setCurrentIndex(1);
-            ok = ok && model.rowCount() == 51;
-            mac->setText("02:00:00:00:00:02");
-            ok = ok && !model.rowCount() && !csv->isEnabled();
-            kind->setCurrentIndex(2);
-            ok = ok && model.rowCount() == 13 && variables->toPlainText().contains("RF-Labor");
-            this->done(ok ? 0 : 3);
-        });
-    }
-#endif
-    suspend = [=, this] {
+    #ifdef VECTORRF_TEST
+        if (simulation)
+            begin({});
+        if (preview)
+        {
+            tick.stop();
+            this->setAttribute(Qt::WA_DontShowOnScreen);
+            QTimer::singleShot(100, this,
+                [=, this]
+                {
+                    bool ok = simulation && model.rowCount() == 64 && !graph->series.empty() && hex->toPlainText().contains("0000");
+                    ok = ok && this->grab().save(QCoreApplication::applicationDirPath() + "/protocol.png");
+                    kind->setCurrentIndex(1);
+                    ok = ok && model.rowCount() == 51;
+                    mac->setText("02:00:00:00:00:02");
+                    ok = ok && !model.rowCount() && !csv->isEnabled();
+                    kind->setCurrentIndex(2);
+                    ok = ok && model.rowCount() == 13 && variables->toPlainText().contains("RF-Labor");
+                    this->done(ok ? 0 : 3);
+                });
+        }
+    #endif
+    suspend = [=, this]
+    {
         tick.stop();
         stream.reset();
         secret->clear();
@@ -665,11 +764,13 @@ ProtocolPage::ProtocolPage(QWidget* parent, bool simulation, bool preview) : Mea
     };
 }
 
-MeasurementPage* makeProtocolPage(QWidget* parent) {
+MeasurementPage* makeProtocolPage(QWidget* parent)
+{
     return new ProtocolPage(parent, false, false);
 }
 
-int protocolAnalyzer(QWidget* parent, bool simulation, bool preview) {
+int protocolAnalyzer(QWidget* parent, bool simulation, bool preview)
+{
     ProtocolPage page(parent, simulation, preview);
     int result = page.exec();
     return preview ? result : 0;

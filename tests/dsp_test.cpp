@@ -5,18 +5,21 @@
 #include <iostream>
 #include <iomanip>
 
-void check(bool pass) {
+void check(bool pass)
+{
     if (!pass)
         throw std::runtime_error("spectrum mismatch");
 }
 
-int main(int argc, char**) {
-    if (argc > 1) {
+int main(int argc, char**)
+{
+    if (argc > 1)
+    {
         std::vector<IQ> data(4096);
         Trace power(data.size());
         for (size_t i = 0; i < data.size(); ++i)
-            data[i] = {float(std::sin(i * .125) * .32 + std::cos(i * .47) * .19),
-                       float(std::cos(i * .125) * .32 + std::sin(i * .73) * .21)};
+            data[i] = {
+                float(std::sin(i * .125) * .32 + std::cos(i * .47) * .19), float(std::cos(i * .125) * .32 + std::sin(i * .73) * .21)};
         FFT fft(int(data.size()));
         fft.accumulate(data, power);
         std::cout << std::setprecision(10);
@@ -24,9 +27,11 @@ int main(int argc, char**) {
             std::cout << data[i].real() << ' ' << data[i].imag() << ' ' << power[i] << '\n';
         return 0;
     }
-    for (int n : {1024, 4096, 16384}) {
+    for (int n : {1024, 4096, 16384})
+    {
         FFT fft(n);
-        for (int k : {-317, 0, 205}) {
+        for (int k : {-317, 0, 205})
+        {
             std::vector<IQ> data(n);
             Trace power(n);
             fft.accumulate(data, power);
@@ -45,5 +50,9 @@ int main(int argc, char**) {
     Trace dest(4096, NAN);
     for (int i = 0; i < sweep.steps; ++i)
         sweep.merge(dest, sweep.center(i), Trace(1024, -35));
-    check(std::all_of(dest.begin(), dest.end(), [](float p) { return p == -35; }));
+    check(std::all_of(dest.begin(), dest.end(),
+        [](float p)
+        {
+            return p == -35;
+        }));
 }

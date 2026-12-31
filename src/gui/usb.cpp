@@ -15,22 +15,20 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-bool usbSettings(QWidget* parent, Worker& worker, SpectrumDisplay* display, const Settings& initial,
-                 int& selectedProfile, int& selectedRate) {
+bool usbSettings(
+    QWidget* parent, Worker& worker, SpectrumDisplay* display, const Settings& initial, int& selectedProfile, int& selectedRate)
+{
     QDialog box(parent);
     box.setWindowTitle("USB und Abtastrate");
     box.resize(840, 570);
     auto* layout = new QVBoxLayout(&box);
     layout->setContentsMargins(20, 18, 20, 18);
     layout->setSpacing(12);
-    auto* title = new QLabel(QString("IQ-Durchsatz    /    Kanal %1    ·    %2 MHz")
-                                 .arg(initial.channel)
-                                 .arg(initial.center / 1e6));
+    auto* title = new QLabel(QString("IQ-Durchsatz    /    Kanal %1    ·    %2 MHz").arg(initial.channel).arg(initial.center / 1e6));
     title->setStyleSheet("font-size:18px;font-weight:600;color:#61ded8");
     layout->addWidget(title);
-    auto* desc = new QLabel(
-        "Der Test misst die USB-Rate für rohe IQ-Daten. Die Span-Automatik arbeitet unabhängig davon. "
-        "Nach Port- oder Kabelwechsel erneut prüfen. 8 Bit reduziert Datenmenge und Amplitudenauflösung.");
+    auto* desc = new QLabel("Der Test misst die USB-Rate für rohe IQ-Daten. Die Span-Automatik arbeitet unabhängig davon. "
+                            "Nach Port- oder Kabelwechsel erneut prüfen. 8 Bit reduziert Datenmenge und Amplitudenauflösung.");
     desc->setWordWrap(true);
     layout->addWidget(desc);
     auto* controls = new QHBoxLayout;
@@ -54,13 +52,11 @@ bool usbSettings(QWidget* parent, Worker& worker, SpectrumDisplay* display, cons
     auto* start = new QPushButton("Test starten");
     start->setObjectName("start");
     controls->addWidget(start);
-    auto* verify =
-        new QCheckBox("Beste Stufe für 60 s bestätigen. Bei Verlusten die nächste bestandene Rate prüfen.");
+    auto* verify = new QCheckBox("Beste Stufe für 60 s bestätigen. Bei Verlusten die nächste bestandene Rate prüfen.");
     verify->setChecked(true);
     layout->addWidget(verify);
     auto* table = new QTableWidget(0, 6);
-    table->setHorizontalHeaderLabels(
-        {"MS/s", "Dauer (s)", "IQ (MB/s)", "Überläufe", "Fehlende IQ", "Ergebnis"});
+    table->setHorizontalHeaderLabels({"MS/s", "Dauer (s)", "IQ (MB/s)", "Überläufe", "Fehlende IQ", "Ergebnis"});
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->verticalHeader()->hide();
@@ -99,14 +95,16 @@ bool usbSettings(QWidget* parent, Worker& worker, SpectrumDisplay* display, cons
     std::vector<int> candidates;
     bool confirming = false;
     QString report;
-    auto clear = [&] {
+    auto clear = [&]
+    {
         table->setRowCount(0);
         csv->setEnabled(false);
         message->setText("Rate manuell wählen oder die höchste verlustfreie Stufe ermitteln. "
                          "Ein längerer Test erhöht die Aussagekraft.");
     };
     clear();
-    auto busy = [&](bool running) {
+    auto busy = [&](bool running)
+    {
         for (auto* control : {profile, scope, rate, duration})
             control->setEnabled(!running);
         verify->setEnabled(!running && duration->currentData().toInt() < 60 && scope->currentIndex() == 0);
@@ -114,14 +112,16 @@ bool usbSettings(QWidget* parent, Worker& worker, SpectrumDisplay* display, cons
         csv->setEnabled(!running && table->rowCount() > 0);
         start->setText(running ? "Abbrechen" : "Test starten");
     };
-    auto stop = [&] {
+    auto stop = [&]
+    {
         poll.stop();
         Settings idle;
         idle.running = false;
         worker.apply(idle);
         busy(false);
     };
-    auto next = [&] {
+    auto next = [&]
+    {
         Settings s = initial;
         s.running = true;
         s.usbTest = true;
@@ -143,154 +143,159 @@ bool usbSettings(QWidget* parent, Worker& worker, SpectrumDisplay* display, cons
         message->setText("Verbindung wird eingerichtet …  " + rx::name(rx::rates[index]));
     };
     QObject::connect(profile, &QComboBox::currentIndexChanged, clear);
-    auto optionsChanged = [&] {
+    auto optionsChanged = [&]
+    {
         clear();
         busy(false);
     };
     QObject::connect(duration, &QComboBox::currentIndexChanged, optionsChanged);
     QObject::connect(scope, &QComboBox::currentIndexChanged, optionsChanged);
     QObject::connect(verify, &QCheckBox::toggled, clear);
-    QObject::connect(start, &QPushButton::clicked, [&] {
-        if (poll.isActive()) {
-            stop();
-            message->setText("Test abgebrochen. Keine automatische Änderung.");
-            return;
-        }
-        best = -1;
-        candidates.clear();
-        confirming = false;
-        index = scope->currentIndex() ? rate->currentIndex() : 0;
-        last = scope->currentIndex() ? index : int(rx::rates.size()) - 1;
-        report = "utc,channel,center_hz,gain_db,bits,frame_bytes,requested_msps,actual_msps,"
-                 "target_s,elapsed_s,processed_iq,iq_MB_s,overruns,missing,clock_errors,result\n";
-        clear();
-        busy(true);
-        next();
-        poll.start(25);
-    });
-    QObject::connect(&poll, &QTimer::timeout, [&] {
-        Frame f;
-        const int seconds = confirming ? 60 : duration->currentData().toInt();
-        if (!worker.take(f)) {
-            if (watchdog.elapsed() > 30000) {
+    QObject::connect(start, &QPushButton::clicked,
+        [&]
+        {
+            if (poll.isActive())
+            {
                 stop();
-                message->setText("Keine RX-Daten. Anschluss prüfen und Test neu starten.");
+                message->setText("Test abgebrochen. Keine automatische Änderung.");
+                return;
             }
-            return;
-        }
-        watchdog.restart();
-
-        const double target = rx::rates[index] * 1e6;
-        const double mb = f.elapsed > 0 ? f.processed / f.elapsed * f.settings.bits / 4e6 : 0;
-        message->setText(QString("Prüfe %1 MS/s   ·   %2 / %3 s   ·   %4 MB/s   ·   %5")
-                             .arg(target / 1e6)
-                             .arg(f.elapsed, 0, 'f', 1)
-                             .arg(seconds)
-                             .arg(mb, 0, 'f', 1)
-                             .arg(confirming ? "Bestätigung"
-                                             : QString("%1 von %2")
-                                                   .arg(table->rowCount() + 1)
-                                                   .arg(scope->currentIndex() ? 1 : last + 1)));
-        if (!f.failed && !f.overflows && !f.missing && !f.clockErrors && f.elapsed < seconds)
-            return;
-        bool pass = rx::clean(f, target, seconds);
-        if (pass) {
-            best = index;
-            if (!confirming)
-                candidates.push_back(index);
-        }
-        QString result = pass                         ? "OK"
-                         : f.failed                   ? "Fehler"
-                         : f.clockErrors              ? "Zeitfehler"
-                         : (f.missing || f.overflows) ? "Verlust"
-                                                      : "Zu langsam";
-        QStringList values{QString::number(target / 1e6), QString::number(f.elapsed, 'f', 2),
-                           QString::number(mb, 'f', 1),   QString::number(f.overflows),
-                           QString::number(f.missing),    result};
-        int row = table->rowCount();
-        table->insertRow(row);
-        for (int col = 0; col < values.size(); ++col) {
-            auto* item = new QTableWidgetItem(values[col]);
-            item->setTextAlignment(Qt::AlignCenter);
-            if (col == 5)
-                item->setForeground(QColor(pass ? "#61ded8" : "#ffaf72"));
-            if (f.failed)
-                item->setToolTip(f.message);
-            table->setItem(row, col, item);
-        }
-        table->scrollToBottom();
-        report += QStringList{QDateTime::currentDateTimeUtc().toString(Qt::ISODate),
-                              QString::number(initial.channel),
-                              QString::number(initial.center, 'f', 0),
-                              QString::number(initial.gain),
-                              QString::number(f.settings.bits),
-                              QString::number(f.settings.frameBytes),
-                              values[0],
-                              f.failed ? "" : QString::number(f.settings.rate / 1e6),
-                              QString::number(seconds),
-                              values[1],
-                              QString::number(f.processed),
-                              values[2],
-                              values[3],
-                              values[4],
-                              QString::number(f.clockErrors),
-                              result}
-                      .join(',') +
-                  "\n";
-        if (f.failed && f.elapsed == 0 && (!row || f.message.contains("nicht gefunden"))) {
-            stop();
-            message->setText(f.message);
-            return;
-        }
-        if (!confirming && ++index <= last) {
-            next();
-            return;
-        }
-        if (!confirming && !scope->currentIndex() && verify->isChecked() && seconds < 60 && best >= 0) {
-            confirming = true;
             best = -1;
-        }
-        if (confirming && best < 0 && !candidates.empty()) {
-            index = candidates.back();
-            candidates.pop_back();
+            candidates.clear();
+            confirming = false;
+            index = scope->currentIndex() ? rate->currentIndex() : 0;
+            last = scope->currentIndex() ? index : int(rx::rates.size()) - 1;
+            report = "utc,channel,center_hz,gain_db,bits,frame_bytes,requested_msps,actual_msps,"
+                     "target_s,elapsed_s,processed_iq,iq_MB_s,overruns,missing,clock_errors,result\n";
+            clear();
+            busy(true);
             next();
-            return;
-        }
-        stop();
-        if (best < 0)
-            message->setText("Keine verlustfreie Stufe. Die vorherige Rate bleibt ausgewählt.");
-        else {
-            rate->setCurrentIndex(best);
-            for (int i = table->rowCount() - 1; i >= 0; --i) {
-                if (table->item(i, 0)->text() == QString::number(rx::rates[best])) {
-                    table->scrollToItem(table->item(i, 0), QAbstractItemView::PositionAtCenter);
-                    break;
+            poll.start(25);
+        });
+    QObject::connect(&poll, &QTimer::timeout,
+        [&]
+        {
+            Frame f;
+            const int seconds = confirming ? 60 : duration->currentData().toInt();
+            if (!worker.take(f))
+            {
+                if (watchdog.elapsed() > 30000)
+                {
+                    stop();
+                    message->setText("Keine RX-Daten. Anschluss prüfen und Test neu starten.");
                 }
+                return;
             }
-            message->setText(QString("Höchste bestandene Stufe im %1-s-Test   ·   %2. "
-                                     "„Übernehmen“ speichert das Testprofil. Der Span bleibt unverändert.")
-                                 .arg(seconds)
-                                 .arg(rate->currentText()));
-        }
-    });
-    QObject::connect(csv, &QPushButton::clicked, [&] {
-        auto name = QFileDialog::getSaveFileName(
-            &box, "Testergebnis sichern",
-            "VectorRF-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".csv", "CSV (*.csv)");
-        if (name.isEmpty())
-            return;
-        QSaveFile out(name);
-        const auto data = report.toUtf8();
-        if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit())
-            message->setText(out.errorString());
-        else
-            message->setText("Gesichert  ·  " + name);
-    });
+            watchdog.restart();
+
+            const double target = rx::rates[index] * 1e6;
+            const double mb = f.elapsed > 0 ? f.processed / f.elapsed * f.settings.bits / 4e6 : 0;
+            message->setText(QString("Prüfe %1 MS/s   ·   %2 / %3 s   ·   %4 MB/s   ·   %5")
+                    .arg(target / 1e6)
+                    .arg(f.elapsed, 0, 'f', 1)
+                    .arg(seconds)
+                    .arg(mb, 0, 'f', 1)
+                    .arg(confirming ? "Bestätigung"
+                                    : QString("%1 von %2").arg(table->rowCount() + 1).arg(scope->currentIndex() ? 1 : last + 1)));
+            if (!f.failed && !f.overflows && !f.missing && !f.clockErrors && f.elapsed < seconds)
+                return;
+            bool pass = rx::clean(f, target, seconds);
+            if (pass)
+            {
+                best = index;
+                if (!confirming)
+                    candidates.push_back(index);
+            }
+            QString result = pass                         ? "OK"
+                             : f.failed                   ? "Fehler"
+                             : f.clockErrors              ? "Zeitfehler"
+                             : (f.missing || f.overflows) ? "Verlust"
+                                                          : "Zu langsam";
+            QStringList values{QString::number(target / 1e6), QString::number(f.elapsed, 'f', 2), QString::number(mb, 'f', 1),
+                QString::number(f.overflows), QString::number(f.missing), result};
+            int row = table->rowCount();
+            table->insertRow(row);
+            for (int col = 0; col < values.size(); ++col)
+            {
+                auto* item = new QTableWidgetItem(values[col]);
+                item->setTextAlignment(Qt::AlignCenter);
+                if (col == 5)
+                    item->setForeground(QColor(pass ? "#61ded8" : "#ffaf72"));
+                if (f.failed)
+                    item->setToolTip(f.message);
+                table->setItem(row, col, item);
+            }
+            table->scrollToBottom();
+            report += QStringList{QDateTime::currentDateTimeUtc().toString(Qt::ISODate), QString::number(initial.channel),
+                          QString::number(initial.center, 'f', 0), QString::number(initial.gain), QString::number(f.settings.bits),
+                          QString::number(f.settings.frameBytes), values[0], f.failed ? "" : QString::number(f.settings.rate / 1e6),
+                          QString::number(seconds), values[1], QString::number(f.processed), values[2], values[3], values[4],
+                          QString::number(f.clockErrors), result}
+                          .join(',') +
+                      "\n";
+            if (f.failed && f.elapsed == 0 && (!row || f.message.contains("nicht gefunden")))
+            {
+                stop();
+                message->setText(f.message);
+                return;
+            }
+            if (!confirming && ++index <= last)
+            {
+                next();
+                return;
+            }
+            if (!confirming && !scope->currentIndex() && verify->isChecked() && seconds < 60 && best >= 0)
+            {
+                confirming = true;
+                best = -1;
+            }
+            if (confirming && best < 0 && !candidates.empty())
+            {
+                index = candidates.back();
+                candidates.pop_back();
+                next();
+                return;
+            }
+            stop();
+            if (best < 0)
+                message->setText("Keine verlustfreie Stufe. Die vorherige Rate bleibt ausgewählt.");
+            else
+            {
+                rate->setCurrentIndex(best);
+                for (int i = table->rowCount() - 1; i >= 0; --i)
+                {
+                    if (table->item(i, 0)->text() == QString::number(rx::rates[best]))
+                    {
+                        table->scrollToItem(table->item(i, 0), QAbstractItemView::PositionAtCenter);
+                        break;
+                    }
+                }
+                message->setText(QString("Höchste bestandene Stufe im %1-s-Test   ·   %2. "
+                                         "„Übernehmen“ speichert das Testprofil. Der Span bleibt unverändert.")
+                        .arg(seconds)
+                        .arg(rate->currentText()));
+            }
+        });
+    QObject::connect(csv, &QPushButton::clicked,
+        [&]
+        {
+            auto name = QFileDialog::getSaveFileName(&box, "Testergebnis sichern",
+                "VectorRF-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".csv", "CSV (*.csv)");
+            if (name.isEmpty())
+                return;
+            QSaveFile out(name);
+            const auto data = report.toUtf8();
+            if (!out.open(QIODevice::WriteOnly) || out.write(data) != data.size() || !out.commit())
+                message->setText(out.errorString());
+            else
+                message->setText("Gesichert  ·  " + name);
+        });
     QObject::connect(apply, &QPushButton::clicked, &box, &QDialog::accept);
     QObject::connect(close, &QPushButton::clicked, &box, &QDialog::reject);
     const bool accepted = toolPage(box, "USB-Test") == QDialog::Accepted;
     stop();
-    if (accepted) {
+    if (accepted)
+    {
         selectedProfile = profile->currentIndex();
         selectedRate = rate->currentIndex();
     }

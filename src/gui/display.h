@@ -6,16 +6,20 @@
 #include <array>
 #include <functional>
 
-class SpectrumDisplay : public QWidget {
+class SpectrumDisplay : public QWidget
+{
 public:
     SpectrumDisplay();
     void showFrame(const Frame& frame);
     void clearTrace();
     void trackPeak();
-    void clearSecond() {
+
+    void clearSecond()
+    {
         second = -1;
         canvas->update();
     }
+
     void setReference(int level);
     int suggestedReference() const;
     void beginZoom(double center, double span);
@@ -27,7 +31,12 @@ public:
     QString notice;
     std::function<void(double)> tune;
     std::function<void(double, double)> zoom;
-    QWidget* viewport() const { return canvas; }
+
+    QWidget* viewport() const
+    {
+        return canvas;
+    }
+
     void draw(QPainter* painter);
 
 protected:

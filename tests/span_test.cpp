@@ -4,16 +4,18 @@
 #include <stdexcept>
 #include <cmath>
 
-static void check(bool valid) {
+static void check(bool valid)
+{
     if (!valid)
         throw std::runtime_error("Span regression");
 }
 
-int main() {
-    for (double span :
-         {100., 1000., 5000., 10000., 15500., 50000., 123456., 200000., 500000., 1e6,   2e6,   8e6,
-          10e6, 16e6,  20e6,  31.8e6, 32e6,   33e6,   40e6,    40.1e6,  80e6,    150e6, 5930e6})
-        for (int points : {0, 2048, 4096, 8192, 16384}) {
+int main()
+{
+    for (double span : {100., 1000., 5000., 10000., 15500., 50000., 123456., 200000., 500000., 1e6, 2e6, 8e6, 10e6, 16e6, 20e6, 31.8e6,
+             32e6, 33e6, 40e6, 40.1e6, 80e6, 150e6, 5930e6})
+        for (int points : {0, 2048, 4096, 8192, 16384})
+        {
             auto p = sa::plan(3035e6, span, points, 0, false, false, false);
             auto& c = p.radio;
             check(vrf::supported(c.rate, c.clock));
@@ -21,7 +23,8 @@ int main() {
             if (!points && span >= 5000 && span <= 40e6)
                 check(p.steps == 1 && p.points == 1024 && std::abs(span - c.bandwidth()) < .01);
             int next = 0;
-            for (int i = 0; i < p.steps; i++) {
+            for (int i = 0; i < p.steps; i++)
+            {
                 check(p.first(i) == next && p.source(i) >= 0 && p.source(i) + p.length(i) <= 1024);
                 if (p.steps > 1)
                     check(p.source(i) >= 520 || p.source(i) + p.length(i) <= 504);
@@ -33,7 +36,8 @@ int main() {
             }
             check(next == p.points);
         }
-    for (double width : {17.5e6, 8.75e6, 4.375e6, 2.1875e6, 1.09375e6, 546875.}) {
+    for (double width : {17.5e6, 8.75e6, 4.375e6, 2.1875e6, 1.09375e6, 546875.})
+    {
         auto zoom = sa::plan(338e6 + 4.5e6 * width / 35e6, width, 0, 0, false, false, false);
         zoom.reuseClock(35e6);
         zoom.anchorLO(342.5e6);
@@ -45,7 +49,8 @@ int main() {
     auto edgeZoom = sa::plan(333.75e6, 17.5e6, 0, 0, false, false, false);
     edgeZoom.anchorLO(342.5e6);
     check(!edgeZoom.radio.loHz);
-    for (double span : {1e3, 5e3, 62500., 2e6, 10e6, 17.5e6, 35e6, 40e6, 80e6, 5930e6}) {
+    for (double span : {1e3, 5e3, 62500., 2e6, 10e6, 17.5e6, 35e6, 40e6, 80e6, 5930e6})
+    {
         auto base = sa::plan(3035e6, span, 0, 0, false, false, false);
         auto off = sa::plan(3035e6, span, 0, 0, false, false, false, 0, 0, sa::Flatness::Off);
         auto guard = sa::plan(3035e6, span, 0, 0, false, false, false, 0, 0, sa::Flatness::Guard);
@@ -53,15 +58,16 @@ int main() {
         check(base.points == guard.points && base.spacing() == guard.spacing());
         check(base.points == off.points && base.spacing() == off.spacing());
         check(guard.guardBins() >= 112);
-        for (int i = 0; i < guard.steps; i++) {
+        for (int i = 0; i < guard.steps; i++)
+        {
             check(guard.source(i) >= 112 && guard.source(i) + guard.length(i) <= 912);
             auto first = guard.tune(i) + (guard.source(i) - 512) * guard.spacing();
-            auto expected = 3035e6 - guard.actualSpan() / 2 +
-                            (guard.first(i) + (guard.steps > 1 ? .5 : 0)) * guard.spacing();
+            auto expected = 3035e6 - guard.actualSpan() / 2 + (guard.first(i) + (guard.steps > 1 ? .5 : 0)) * guard.spacing();
             check(std::abs(first - expected) < .001);
         }
         auto g = base.edgeGains();
-        if (base.steps > 1 || base.points <= 800) {
+        if (base.steps > 1 || base.points <= 800)
+        {
             check(g.empty());
             continue;
         }
@@ -85,10 +91,13 @@ int main() {
     check(detail.spacing() * 1.5 <= 1000.01 && detail.steps > 1);
     auto rec = sa::plan(100e6, 1e6, 0, 0, false, false, true, 2e6);
     check(rec.radio.rate == 2e6 && rec.radio.decimate && rec.radio.withIq && !rec.radio.longPeak);
-    try {
+    try
+    {
         sa::plan(100e6, 20e6, 0, 0, false, false, true);
         return 1;
-    } catch (const std::invalid_argument&) {
+    }
+    catch (const std::invalid_argument&)
+    {
     }
     sa::Options a;
     a.trigger = true;
@@ -98,7 +107,8 @@ int main() {
     sa::Analyzer analyzer(1024, 1e6, a, 8, 2);
     Trace db, linear(1024, 1e-9f);
     std::vector<IQ> iq(16384);
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 4; k++)
+    {
         linear[512] = k == 2 ? .1f : 1e-9f;
         for (int i = 0; i < int(iq.size()); i++)
             iq[i] = {float(k * 16384 + i), 0};

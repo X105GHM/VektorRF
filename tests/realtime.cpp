@@ -7,7 +7,8 @@
 #include <algorithm>
 using namespace std::chrono_literals;
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv)
+{
     QCoreApplication app(argc, argv);
     {
         QTemporaryDir tmp;
@@ -52,45 +53,47 @@ int main(int argc, char** argv) {
     Frame f;
     {
         Worker worker;
-        for (bool trigger : {false, true}) {
+        for (bool trigger : {false, true})
+        {
             a.trigger = trigger;
             // Accept noise on the physical input. The simulated burst must cross -18 dBFS.
             a.thresholdDb = options.simulation ? -18 : -140;
             worker.apply(options);
             auto deadline = std::chrono::steady_clock::now() + 30s;
             bool complete = false;
-            while (std::chrono::steady_clock::now() < deadline) {
+            while (std::chrono::steady_clock::now() < deadline)
+            {
                 std::this_thread::sleep_for(10ms);
                 if (!worker.take(f))
                     continue;
-                if (f.failed || f.missing || f.overflows || f.clockErrors) {
-                    std::cerr << f.message.toStdString() << " gaps " << f.missing << " overruns "
-                              << f.overflows << " clocks " << f.clockErrors << '\n';
+                if (f.failed || f.missing || f.overflows || f.clockErrors)
+                {
+                    std::cerr << f.message.toStdString() << " gaps " << f.missing << " overruns " << f.overflows << " clocks "
+                              << f.clockErrors << '\n';
                     return 1;
                 }
                 auto& r = f.analysis;
-                if (!r.channelValid || !std::isfinite(r.channelDb) || r.vbwHz != 30 ||
-                    r.density.size() != sa::columns * sa::levels ||
+                if (!r.channelValid || !std::isfinite(r.channelDb) || r.vbwHz != 30 || r.density.size() != sa::columns * sa::levels ||
                     !(*std::max_element(r.density.begin(), r.density.end()) > 0))
                     return 2;
-                if (!trigger && f.elapsed >= (options.simulation ? .5 : 10.)) {
+                if (!trigger && f.elapsed >= (options.simulation ? .5 : 10.))
+                {
                     double rate = f.processed / f.elapsed;
-                    std::cout << f.elapsed << " s, " << rate / 1e6 << " MS/s, " << r.windows / f.elapsed
-                              << " FFT/s, " << r.windows << " FFTs, 0 drops, channel " << r.channelDb
-                              << " dBFS\n";
-                    auto expected = options.simulation ? 2 * f.processed / options.size - 1
-                                                       : f.processed / f.settings.size;
+                    std::cout << f.elapsed << " s, " << rate / 1e6 << " MS/s, " << r.windows / f.elapsed << " FFT/s, " << r.windows
+                              << " FFTs, 0 drops, channel " << r.channelDb << " dBFS\n";
+                    auto expected = options.simulation ? 2 * f.processed / options.size - 1 : f.processed / f.settings.size;
                     if (r.windows != expected || (!options.simulation && rate < .99 * options.rate))
                         return 3;
                     complete = true;
                     break;
                 }
-                if (trigger && f.done && r.event) {
+                if (trigger && f.done && r.event)
+                {
                     if (r.event->size() != (options.simulation ? 84096 : 88192) || r.hitSample < 40000 ||
                         std::abs(r.hitOffsetHz - a.offsetHz) > a.widthHz / 2 || r.hitDb < a.thresholdDb)
                         return 4;
-                    std::cout << "Trigger at sample " << r.hitSample << ", " << r.hitOffsetHz << " Hz, "
-                              << r.hitDb << " dBFS, " << r.event->size() << " IQ\n";
+                    std::cout << "Trigger at sample " << r.hitSample << ", " << r.hitOffsetHz << " Hz, " << r.hitDb << " dBFS, "
+                              << r.event->size() << " IQ\n";
                     complete = true;
                     break;
                 }
@@ -107,7 +110,8 @@ int main(int argc, char** argv) {
         fft.accumulate(std::span(*f.analysis.event).subspan(40000 + k * n, n), trace);
     FFT::decibels(trace);
     double error = 0;
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < n; ++i)
+    {
         double delta = std::abs(trace[i] - f.db[i]);
         if (options.simulation && delta > .001)
             return 6;

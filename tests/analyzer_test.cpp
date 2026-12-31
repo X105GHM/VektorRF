@@ -6,20 +6,27 @@
 using namespace sa;
 
 constexpr int n = 1024;
-void check(bool ok, const char* message) {
+
+void check(bool ok, const char* message)
+{
     if (!ok)
         throw std::runtime_error(message);
 }
-std::vector<IQ> tone(float level, int k = 0) {
+
+std::vector<IQ> tone(float level, int k = 0)
+{
     std::vector<IQ> x(n);
     for (int i = 0; i < n; ++i)
         x[i] = std::polar(level, float(2 * std::numbers::pi * k * i / n));
     return x;
 }
-int main() {
+
+int main()
+{
     Trace db;
     Result r;
-    for (int w = 0; w < 7; ++w) {
+    for (int w = 0; w < 7; ++w)
+    {
         Options o;
         o.window = Window(w);
         FFT fft(n, o.window);
@@ -33,7 +40,8 @@ int main() {
     }
     check(FFT::autoSize(8e6, Window::Hann, 3000) == 4096, "auto size");
     FFT fft(n, Window::Rectangle);
-    for (int d = 0; d < 4; ++d) {
+    for (int d = 0; d < 4; ++d)
+    {
         Options o;
         o.detector = Detector(d);
         o.widthHz = 1000;
@@ -46,11 +54,13 @@ int main() {
         check(std::abs(db[n / 2] - 10 * std::log10(expected[d])) < .001, "detector");
         check(std::abs(r.channelDb - 10 * std::log10(.4375)) < .001, "channel vs detector");
     }
-    for (int m = 0; m < 4; ++m) {
+    for (int m = 0; m < 4; ++m)
+    {
         Options o;
         o.mode = Mode(m);
         Analyzer a(fft, n, 1.024e6, o);
-        for (auto v : {1.f, .25f, .5f}) {
+        for (auto v : {1.f, .25f, .5f})
+        {
             a.push(tone(v));
             a.read(db, r);
         }
@@ -78,7 +88,8 @@ int main() {
     o.postMs = 2;
     Analyzer burst(fft, n, 1.024e6, o);
     std::vector<IQ> all;
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 7; ++i)
+    {
         auto x = i == 3 ? tone(1, 128) : tone(.1f * (i + 1), 0);
         all.insert(all.end(), x.begin(), x.end());
         bool done = burst.push(x);
@@ -97,9 +108,12 @@ int main() {
     check(!burst.push(tone(1, 128)) && burst.count() == 1, "reset and prefill");
     o.widthHz = 2e6;
     bool rejected = false;
-    try {
+    try
+    {
         Analyzer invalid(fft, n, 1.024e6, o);
-    } catch (std::invalid_argument&) {
+    }
+    catch (std::invalid_argument&)
+    {
         rejected = true;
     }
     check(rejected, "invalid mask");

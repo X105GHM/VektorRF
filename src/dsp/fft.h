@@ -5,9 +5,19 @@
 
 using IQ = std::complex<float>;
 using Trace = std::vector<float>;
-enum class Window { Hann, Rectangle, Hamming, Blackman, BlackmanHarris, FlatTop, Kaiser };
+enum class Window
+{
+    Hann,
+    Rectangle,
+    Hamming,
+    Blackman,
+    BlackmanHarris,
+    FlatTop,
+    Kaiser
+};
 
-class FFT {
+class FFT
+{
 public:
     explicit FFT(int size, Window type = Window::Hann);
     ~FFT();
@@ -15,8 +25,17 @@ public:
     FFT& operator=(const FFT&) = delete;
     void accumulate(std::span<const IQ> iq, Trace& maxPower);
     void measure(std::span<const IQ> iq, Trace& power);
-    std::span<const float> coefficientsView() const { return window; }
-    double enbw() const { return bandwidth; }
+
+    std::span<const float> coefficientsView() const
+    {
+        return window;
+    }
+
+    double enbw() const
+    {
+        return bandwidth;
+    }
+
     static int autoSize(double rate, Window type, double targetHz);
     static void decibels(Trace& power);
 
@@ -28,7 +47,8 @@ private:
     struct fftwf_plan_s* plan;
 };
 
-struct Sweep {
+struct Sweep
+{
     double low, high, rate;
     int steps;
     Sweep(double start, double stop, double sampleRate);

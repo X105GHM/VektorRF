@@ -5,13 +5,16 @@
 #include <numbers>
 #include <stdexcept>
 
-namespace {
-void require(cl_int err) {
-    if (err != CL_SUCCESS)
-        throw std::runtime_error("OpenCL Fehler " + std::to_string(err));
-}
-// One work group per FFT. All butterfly stages stay in local memory.
-const char* source = R"CLC(
+namespace
+{
+    void require(cl_int err)
+    {
+        if (err != CL_SUCCESS)
+            throw std::runtime_error("OpenCL Fehler " + std::to_string(err));
+    }
+
+    // One work group per FFT. All butterfly stages stay in local memory.
+    const char* source = R"CLC(
 __kernel void spectrum(__global const float2 *in, __global const float *window,
                        __global const float2 *twiddle,__global float *power,
                        int n, int stride, __local float2 *z) {
@@ -39,7 +42,9 @@ __kernel void spectrum(__global const float2 *in, __global const float *window,
 }
 )CLC";
 } // namespace
-struct GpuFft::Resources {
+
+struct GpuFft::Resources
+{
     std::string name;
     int n = 0;
     cl_context context{};
@@ -48,7 +53,9 @@ struct GpuFft::Resources {
     cl_kernel kernel{};
     cl_mem buffers[4]{};
     Trace power;
-    ~Resources() {
+
+    ~Resources()
+    {
         for (auto mem : buffers)
             if (mem)
                 clReleaseMemObject(mem);
@@ -62,12 +69,16 @@ struct GpuFft::Resources {
             clReleaseContext(context);
     }
 };
+
 GpuFft::~GpuFft() = default;
-const std::string& GpuFft::device() const {
+
+const std::string& GpuFft::device() const
+{
     return r->name;
 }
 
-GpuFft::GpuFft(std::span<const float> window) : r(std::make_unique<Resources>()) {
+GpuFft::GpuFft(std::span<const float> window) : r(std::make_unique<Resources>())
+{
     int n = r->n = int(window.size());
     if (n < 128 || n > 4096 || !std::has_single_bit(unsigned(n)))
         throw std::invalid_argument("GPU FFT 128–4096");
@@ -91,16 +102,17 @@ GpuFft::GpuFft(std::span<const float> window) : r(std::make_unique<Resources>())
     require(err);
     r->program = clCreateProgramWithSource(r->context, 1, &source, nullptr, &err);
     require(err);
-    if (clBuildProgram(r->program, 1, &device, nullptr, nullptr, nullptr) != CL_SUCCESS) {
+    if (clBuildProgram(r->program, 1, &device, nullptr, nullptr, nullptr) != CL_SUCCESS)
+    {
         char log[4096] = {};
         clGetProgramBuildInfo(r->program, device, CL_PROGRAM_BUILD_LOG, sizeof log, log, nullptr);
         throw std::runtime_error(std::string("OpenCL Build ") + log);
     }
     r->kernel = clCreateKernel(r->program, "spectrum", &err);
     require(err);
-    auto buffer = [&](int i, cl_mem_flags flags, size_t bytes, const void* data = nullptr) {
-        r->buffers[i] = clCreateBuffer(r->context, flags | (data ? CL_MEM_COPY_HOST_PTR : 0), bytes,
-                                       const_cast<void*>(data), &err);
+    auto buffer = [&](int i, cl_mem_flags flags, size_t bytes, const void* data = nullptr)
+    {
+        r->buffers[i] = clCreateBuffer(r->context, flags | (data ? CL_MEM_COPY_HOST_PTR : 0), bytes, const_cast<void*>(data), &err);
         require(err);
         require(clSetKernelArg(r->kernel, i, sizeof(cl_mem), &r->buffers[i]));
     };
@@ -114,21 +126,22 @@ GpuFft::GpuFft(std::span<const float> window) : r(std::make_unique<Resources>())
     require(clSetKernelArg(r->kernel, 4, sizeof n, &n));
     require(clSetKernelArg(r->kernel, 6, n * sizeof(IQ), nullptr));
 }
-std::span<const float> GpuFft::batch(std::span<const IQ> iq, int stride) {
+
+std::span<const float> GpuFft::batch(std::span<const IQ> iq, int stride)
+{
     if (iq.size() > 65536 || iq.size() < size_t(r->n) || (stride != r->n && stride != r->n / 2))
         throw std::invalid_argument("GPU block size");
     size_t frames = 1 + (iq.size() - r->n) / stride, local = 128, global = frames * local;
     r->power.resize(frames * r->n);
     require(clSetKernelArg(r->kernel, 5, sizeof stride, &stride));
     // Queue the upload and kernel together. The final blocking read fences both.
-    require(clEnqueueWriteBuffer(r->queue, r->buffers[0], CL_FALSE, 0, iq.size_bytes(), iq.data(), 0, nullptr,
-                                 nullptr));
-    auto error =
-        clEnqueueNDRangeKernel(r->queue, r->kernel, 1, nullptr, &global, &local, 0, nullptr, nullptr);
+    require(clEnqueueWriteBuffer(r->queue, r->buffers[0], CL_FALSE, 0, iq.size_bytes(), iq.data(), 0, nullptr, nullptr));
+    auto error = clEnqueueNDRangeKernel(r->queue, r->kernel, 1, nullptr, &global, &local, 0, nullptr, nullptr);
     if (error == CL_SUCCESS)
-        error = clEnqueueReadBuffer(r->queue, r->buffers[3], CL_TRUE, 0, r->power.size() * sizeof(float),
-                                    r->power.data(), 0, nullptr, nullptr);
-    if (error != CL_SUCCESS) {
+        error =
+            clEnqueueReadBuffer(r->queue, r->buffers[3], CL_TRUE, 0, r->power.size() * sizeof(float), r->power.data(), 0, nullptr, nullptr);
+    if (error != CL_SUCCESS)
+    {
         clFinish(r->queue);
         require(error);
     }

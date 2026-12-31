@@ -4,7 +4,8 @@
 #include <QEventLoop>
 #include <limits>
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv)
+{
     QApplication app(argc, argv);
     SpectrumDisplay graph;
     graph.resize(1100, 600);
@@ -16,7 +17,8 @@ int main(int argc, char** argv) {
     graph.showFrame(f);
     graph.show();
     app.processEvents();
-    auto click = [&](int x, Qt::MouseButton button) {
+    auto click = [&](int x, Qt::MouseButton button)
+    {
         QPoint p(x, 150);
         QMouseEvent event(QEvent::MouseButtonPress, p, graph.mapToGlobal(p), button, button, Qt::NoModifier);
         QApplication::sendEvent(&graph, &event);
@@ -31,10 +33,10 @@ int main(int argc, char** argv) {
     if (graph.markerHz() != 102e6)
         return 2;
     const auto single = graph.grab().toImage();
-    auto hover = [&](int x) {
+    auto hover = [&](int x)
+    {
         QPoint p(x, 150);
-        QMouseEvent move(QEvent::MouseMove, p, graph.mapToGlobal(p), Qt::NoButton, Qt::NoButton,
-                         Qt::NoModifier);
+        QMouseEvent move(QEvent::MouseMove, p, graph.mapToGlobal(p), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         QApplication::sendEvent(&graph, &move);
         return graph.grab().toImage();
     };
@@ -81,15 +83,15 @@ int main(int argc, char** argv) {
     f.settings.rate = 2e6;
     f.db[2] = -80;
     graph.clearTrace();
-    for (int i = 0; i < 1000; i++) {
+    for (int i = 0; i < 1000; i++)
+    {
         f.processed = i * 70000ll;
         f.db[0] = i < 500 ? -12.f : -70.f;
         graph.showFrame(f);
     }
     auto latest = graph.grab().toImage();
     QPoint pos(400, 520);
-    QWheelEvent wheel(pos, graph.mapToGlobal(pos), {}, QPoint(0, 6000), Qt::NoButton, Qt::NoModifier,
-                      Qt::NoScrollPhase, false);
+    QWheelEvent wheel(pos, graph.mapToGlobal(pos), {}, QPoint(0, 6000), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
     QApplication::sendEvent(&graph, &wheel);
     const auto past = graph.grab().toImage();
     if (past == latest)
@@ -100,27 +102,28 @@ int main(int argc, char** argv) {
     graph.setReference(0);
     if (graph.grab().toImage() != past)
         return 17;
-    QMouseEvent live(QEvent::MouseButtonPress, pos, graph.mapToGlobal(pos), Qt::LeftButton, Qt::LeftButton,
-                     Qt::NoModifier);
+    QMouseEvent live(QEvent::MouseButtonPress, pos, graph.mapToGlobal(pos), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(&graph, &live);
     if (graph.grab().toImage() != latest)
         return 10;
     // A burst of three detents needs one retune at the original RF anchor.
     int requests = 0;
     double target = 0, span = 0;
-    graph.zoom = [&](double hz, double width) {
+    graph.zoom = [&](double hz, double width)
+    {
         ++requests;
         target = hz;
         span = width;
         graph.beginZoom(hz, width);
     };
-    auto roll = [&](int angle) {
+    auto roll = [&](int angle)
+    {
         QPoint at(308, 150);
-        QWheelEvent ev(at, graph.mapToGlobal(at), {}, QPoint(0, angle), Qt::NoButton, Qt::NoModifier,
-                       Qt::NoScrollPhase, false);
+        QWheelEvent ev(at, graph.mapToGlobal(at), {}, QPoint(0, angle), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
         QApplication::sendEvent(&graph, &ev);
     };
-    auto settle = [] {
+    auto settle = []
+    {
         QEventLoop loop;
         QTimer::singleShot(110, &loop, &QEventLoop::quit);
         loop.exec();

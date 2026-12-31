@@ -10,7 +10,8 @@
 #include <mutex>
 #include <thread>
 
-struct Settings {
+struct Settings
+{
     bool simulation = false, sweep = false, running = true;
     double span = 0;
     sa::Plan view;
@@ -24,7 +25,8 @@ struct Settings {
     sa::Options analysis;
 };
 
-struct Frame {
+struct Frame
+{
     Settings settings;
     Trace db;
     sa::Result analysis;
@@ -43,7 +45,8 @@ struct Frame {
     bool failed = false, done = false;
 };
 
-class Worker : public QObject {
+class Worker : public QObject
+{
     Q_OBJECT
 public:
     Worker();

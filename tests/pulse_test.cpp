@@ -6,19 +6,27 @@
 #include <QJsonObject>
 #include <iostream>
 
-int main() try {
-    auto check = [](bool pass, const char* s) {
+int main()
+try
+{
+    auto check = [](bool pass, const char* s)
+    {
         if (!pass)
             throw std::runtime_error(s);
     };
     std::vector<IQ> iq;
-    auto run = [&](int us, float v) { iq.insert(iq.end(), 2 * us, IQ(v, 0)); };
+    auto run = [&](int us, float v)
+    {
+        iq.insert(iq.end(), 2 * us, IQ(v, 0));
+    };
     run(65000, .0004f);
     run(24, .5f); // less than four ticks, no edge
     run(800, .0004f);
     const QString payload = "101000110011001100001111";
-    for (int repeat = 0; repeat < 2; repeat++) {
-        for (auto bit : payload) {
+    for (int repeat = 0; repeat < 2; repeat++)
+    {
+        for (auto bit : payload)
+        {
             run(bit == '0' ? 464 : 1392, .08f);
             run(bit == '0' ? 1392 : 464, .0004f);
         }
@@ -26,14 +34,16 @@ int main() try {
         run(12000, .0004f);
     }
     run(35000, .0004f);
-    for (bool automatic : {true, false}) {
+    for (bool automatic : {true, false})
+    {
         pulses::Detector detector(automatic ? std::optional<double>{} : -45.);
         bool done = false;
         for (size_t i = 0; i < iq.size() && !done; i += 1001)
             done = detector.push(std::span(iq).subspan(i, std::min<size_t>(1001, iq.size() - i)));
         auto& result = detector.result();
         check(done && !result.limited && result.packets.size() == 2, "trigger");
-        for (auto& packet : result.packets) {
+        for (auto& packet : result.packets)
+        {
             check(packet.bits == payload && packet.hex == "A3330F", "PWM");
             check(packet.profile.contains("EV1527"), "profile");
             check(packet.edges[0].highUs == 1392 && packet.edges[0].lowUs == 464, "width");
@@ -58,12 +68,9 @@ int main() try {
     check(recorder.finish().isEmpty(), "finish");
     QFile file(path), meta(path + ".json");
     check(file.open(QIODevice::ReadOnly) && meta.open(QIODevice::ReadOnly), "files");
-    check(file.readAll() ==
-              QByteArray::fromRawData(reinterpret_cast<const char*>(iq.data()), iq.size() * sizeof(IQ)),
-          "IQ exact");
+    check(file.readAll() == QByteArray::fromRawData(reinterpret_cast<const char*>(iq.data()), iq.size() * sizeof(IQ)), "IQ exact");
     auto header = QJsonDocument::fromJson(meta.readAll()).object();
-    check(header["first_device_s"].toDouble() == 2 && header["samples"].toInteger() == qint64(iq.size()),
-          "header");
+    check(header["first_device_s"].toDouble() == 2 && header["samples"].toInteger() == qint64(iq.size()), "header");
     recorder.begin(path, config);
     check(!recorder.finish().isEmpty(), "overwrite");
     recorder.begin(tmp.filePath("gap.cf32"), config);
@@ -72,7 +79,9 @@ int main() try {
     recorder.push(std::span(iq).first(100), 2);
     check(recorder.finish() == "gap" && recorder.samples() == 100, "loss handling");
     std::cout << "Trigger, PWM, PPM and CF32 checks passed\n";
-} catch (const std::exception& e) {
+}
+catch (const std::exception& e)
+{
     std::cerr << e.what() << '\n';
     return 1;
 }

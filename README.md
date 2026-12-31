@@ -61,7 +61,9 @@ Der Client nutzt die Python-Standardbibliothek. Die Schnittstelle ist beim Start
 - [FPGA-Simulation](docs/phase2.md) erklärt die VHDL-Testbenches unter `fpga/testbench` und den Vergleich mit NumPy.
 - [Hardware-Audit](docs/audit.md), [Randausgleich](docs/flatness.md) und [Ressourcenmessungen](docs/ressourcen.md) dokumentieren den geprüften Aufbau und seine Grenzen.
 
-Für C und C++ gilt die Formatierung aus `.clang-format`. Python-Dateien lassen sich mit `ruff format tools tests benchmarks packaging fpga` formatieren und mit `ruff check tools tests benchmarks packaging fpga` prüfen.
+C und C++ verwenden vier Leerzeichen, Allman-Klammern und 140 Zeichen als Richtwert. `python tools/format_cpp.py` ruft clang-format 20 auf und richtet Präprozessorblöcke am umgebenden Code aus. Mit `--check` lassen sich Abweichungen ohne Schreibzugriff prüfen.
+
+Python-Dateien mit `ruff format tools tests benchmarks packaging fpga` formatieren und mit `ruff check tools tests benchmarks packaging fpga` prüfen.
 
 ## Lizenz
 

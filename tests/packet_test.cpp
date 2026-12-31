@@ -4,12 +4,14 @@
 #include <fstream>
 #include <stdexcept>
 
-void check(bool ok) {
+void check(bool ok)
+{
     if (!ok)
         throw std::runtime_error("VRF1 regression");
 }
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv)
+{
     vrf::Decoder d;
     std::array<uint8_t, vrf::packetBytes> test{};
     test[0] = 'V';
@@ -23,7 +25,8 @@ int main(int argc, char** argv) {
     test[12] = 4;
     test[16] = 2;
     test[24 + 5] = 1; // 2^40 = 0 dBFS with Hann
-    for (int k = 0; k < 6; ++k) {
+    for (int k = 0; k < 6; ++k)
+    {
         auto buf = test;
         if (k == 1)
             buf[4] = 4;
@@ -36,8 +39,10 @@ int main(int argc, char** argv) {
         if (k == 5)
             buf[30] = 1;
         bool rejected = false;
-        try {
-            for (auto byte : buf) {
+        try
+        {
+            for (auto byte : buf)
+            {
                 auto p = d.push(byte);
                 if (!p)
                     continue;
@@ -46,7 +51,9 @@ int main(int argc, char** argv) {
                 check(std::abs(p->decibels().front() + (k == 1 ? 6.0206 : 0)) < .001);
                 check(p->decibels().back() == -160);
             }
-        } catch (const std::runtime_error&) {
+        }
+        catch (const std::runtime_error&)
+        {
             if (k < 2)
                 throw;
             rejected = true;
@@ -55,31 +62,35 @@ int main(int argc, char** argv) {
     }
     // Every Q42 bit position, including a one-LSB signal and a full 48-bit word.
     test[4] = 4;
-    for (size_t i = 0; i < vrf::bins; ++i) {
+    for (size_t i = 0; i < vrf::bins; ++i)
+    {
         uint64_t raw = (uint64_t(1) << (1 + i % 48)) - 1;
         for (int j = 0; j < 6; j++)
             test[24 + i * 8 + j] = uint8_t(raw >> (8 * j));
     }
     auto packet = vrf::Decoder::decode(test);
     auto displayed = packet.decibels();
-    for (size_t i = 0; i < vrf::bins; ++i) {
+    for (size_t i = 0; i < vrf::bins; ++i)
+    {
         uint64_t raw = (uint64_t(1) << (1 + i % 48)) - 1;
         double power = std::ldexp(double(raw), -42);
         check(packet.power[i] == float(power));
         check(std::abs(displayed[i] - 10 * std::log10(power)) < .00002);
     }
-    if (argc == 2) {
+    if (argc == 2)
+    {
         std::ifstream input(argv[1], std::ios::binary);
         int count = 0, modes = 0;
         char c;
-        while (input.get(c)) {
+        while (input.get(c))
+        {
             auto p = d.push(uint8_t(c));
             if (!p)
                 continue;
             auto db = p->decibels();
             auto peak = std::max_element(db.begin(), db.end());
-            std::cout << "Seq " << p->sequence << ", ticks " << p->ticks << ", drops " << p->dropped
-                      << ", peak " << peak - db.begin() << ", " << *peak << " dBFS\n";
+            std::cout << "Seq " << p->sequence << ", ticks " << p->ticks << ", drops " << p->dropped << ", peak " << peak - db.begin()
+                      << ", " << *peak << " dBFS\n";
             if (count == 0)
                 check(peak - db.begin() == 585 && std::abs(*peak + 6.0206) < .003);
             if (count == 1)

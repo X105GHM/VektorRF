@@ -3,7 +3,8 @@
 #include <memory>
 #include <string>
 
-class GpuFft {
+class GpuFft
+{
     struct Resources;
     std::unique_ptr<Resources> r;
 

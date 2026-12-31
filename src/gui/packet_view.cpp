@@ -14,10 +14,11 @@
 #include <QTimer>
 #include <climits>
 
-int viewPackets(QWidget* parent, const QString& path, bool preview) {
+int viewPackets(QWidget* parent, const QString& path, bool preview)
+{
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly) || !file.size() || file.size() % vrf::packetBytes ||
-        file.size() / vrf::packetBytes > INT_MAX) {
+    if (!file.open(QIODevice::ReadOnly) || !file.size() || file.size() % vrf::packetBytes || file.size() / vrf::packetBytes > INT_MAX)
+    {
         if (!preview)
             QMessageBox::warning(parent, "VRF1", "Keine vollständige VRF1-Datei.");
         return 2;
@@ -53,16 +54,17 @@ int viewPackets(QWidget* parent, const QString& path, bool preview) {
     auto* status = new QLabel("Basisband relativ zu 0 MHz  ·  Rate manuell wählen  ·  ← / → Paket wechseln");
     layout->addWidget(status);
     bool valid = false;
-    auto read = [&] {
+    auto read = [&]
+    {
         graph->clearTrace();
         valid = false;
-        try {
+        try
+        {
             const int pos = slider->value();
             if (!file.seek(qint64(pos) * vrf::packetBytes))
                 throw std::runtime_error("Dateiposition");
             auto bytes = file.read(vrf::packetBytes);
-            auto p = vrf::Decoder::decode(
-                {reinterpret_cast<const uint8_t*>(bytes.constData()), size_t(bytes.size())});
+            auto p = vrf::Decoder::decode({reinterpret_cast<const uint8_t*>(bytes.constData()), size_t(bytes.size())});
             Frame frame;
             frame.settings.size = vrf::bins;
             frame.settings.rate = 1e6 * rate->value() / p.divisor;
@@ -72,16 +74,18 @@ int viewPackets(QWidget* parent, const QString& path, bool preview) {
             graph->showFrame(frame);
             detail->setText(QString("Paket %1 / %2     |     Seq %3     |     Ticks %4     |     Verworfen %5"
                                     "     |     %6 × 1024     |     %7     |     Dezimation %8")
-                                .arg(pos + 1)
-                                .arg(count)
-                                .arg(p.sequence)
-                                .arg(p.ticks)
-                                .arg(p.dropped)
-                                .arg(p.frames)
-                                .arg(p.rectangular ? "Rechteck" : "Hann")
-                                .arg(p.divisor));
+                    .arg(pos + 1)
+                    .arg(count)
+                    .arg(p.sequence)
+                    .arg(p.ticks)
+                    .arg(p.dropped)
+                    .arg(p.frames)
+                    .arg(p.rectangular ? "Rechteck" : "Hann")
+                    .arg(p.divisor));
             valid = true;
-        } catch (const std::exception& e) {
+        }
+        catch (const std::exception& e)
+        {
             graph->notice = "Paket ungültig";
             detail->setText(QString::fromUtf8(e.what()));
         }
@@ -90,16 +94,20 @@ int viewPackets(QWidget* parent, const QString& path, bool preview) {
     QObject::connect(rate, &QDoubleSpinBox::valueChanged, read);
     read();
     slider->setFocus();
-    if (preview) {
+    if (preview)
+    {
         box.setAttribute(Qt::WA_DontShowOnScreen);
-        QTimer::singleShot(150, &box, [&] {
-            bool ok = valid && box.grab().save(QCoreApplication::applicationDirPath() + "/rtl.png");
-            for (int i = 1; i < count && ok; ++i) {
-                slider->setValue(i);
-                ok = valid;
-            }
-            box.done(ok ? 0 : 1);
-        });
+        QTimer::singleShot(150, &box,
+            [&]
+            {
+                bool ok = valid && box.grab().save(QCoreApplication::applicationDirPath() + "/rtl.png");
+                for (int i = 1; i < count && ok; ++i)
+                {
+                    slider->setValue(i);
+                    ok = valid;
+                }
+                box.done(ok ? 0 : 1);
+            });
     }
     int result = toolPage(box, "VRF1");
     return preview ? result : 0;
