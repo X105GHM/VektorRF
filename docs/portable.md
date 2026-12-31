@@ -5,7 +5,13 @@ Die [Vorabversion 0.1.0](https://github.com/X105GHM/VektorRF/releases/tag/v0.1.0
 Zum Ausprobieren ohne Board die zugehörige Datei `FPGA-Testsignal.vrf` herunterladen. **VRF1 öffnen** wählen und die Eingangsrate auf 8 MS/s stellen. Die Datei enthält zehn simulierte Pakete der [VHDL-Testbench](phase2.md). Das erste zeigt einen Ton bei +570,3125 kHz mit etwa −6,02 dBFS. Der normale Start ohne eingerichtete Hardware meldet eine fehlende Seriennummer. Die Datei lässt sich trotzdem öffnen.
 
 <a id="hardware"></a>
-## Hardware für den Download einrichten
+## Einzeldatei mit Board-Images
+
+Für den aktuellen Quellstand mit `VECTORRF_PUBLIC_PACKAGE=ON` genügt beim Paketbau `python3 packaging/linux.py --with-board` oder `python packaging/windows.py --with-board`. Die drei geprüften Images aus `.local/` werden in die Einzeldatei unter `dist/standalone/` gepackt. Seriennummer und DSD-neo bleiben außen vor.
+
+Ein einzelnes LibreSDR B220 Mini wird automatisch erkannt. Bei mehreren Geräten vor dem Start `VECTORRF_SERIAL` setzen. Eine vorhandene `board-serial.txt` bleibt verbindlich. Nach einem Gerätewechsel die Anwendung neu starten.
+
+## Hardware für den Download v0.1.0 einrichten
 
 Für den Empfang mit dem geprüften **LibreSDR B220 Mini** sind die passenden Geräte-Images separat erforderlich. Ein generisches B210-Image ist ungeeignet. Vor dem Anschluss [Board und Referenzdateien prüfen](audit.md) und die [Bitstream-Prüfsumme](board-fft.md#laden-und-wiederherstellen) vergleichen. Das Programm akzeptiert nur die geprüften Dateien.
 
@@ -56,7 +62,7 @@ Die Einzeldateien speichern `receiver.ini` über Qt im Benutzerprofil, typischer
 
 ## Öffentliche Pakete bauen
 
-Der Schalter `VECTORRF_PUBLIC_PACKAGE` verhindert das Einlesen der privaten Board-Seriennummer zur Build-Zeit. Beide Paketwerkzeuge erwarten mit `--public` das separate Build-Verzeichnis und schreiben nach `dist/public/`. Die Lizenzarchive entstehen im jeweiligen Build-Verzeichnis. Die öffentlichen Pakete enthalten weder Board-Dateien noch DSD-neo.
+Der Schalter `VECTORRF_PUBLIC_PACKAGE` legt die optionale Geräteauswahl ins Benutzerprofil. Die Seriennummer wird immer zur Laufzeit ermittelt. Beide Paketwerkzeuge erwarten mit `--public` das separate Build-Verzeichnis und schreiben nach `dist/public/`. Die Lizenzarchive entstehen im jeweiligen Build-Verzeichnis. Die öffentlichen Pakete enthalten weder Board-Dateien noch DSD-neo.
 
 Unter Windows die [Build-Umgebung](bedienung.md#build) in einer x64 Developer PowerShell einrichten. Für den Testlauf müssen die DLL- und Qt-Plugin-Pfade gesetzt sein.
 
@@ -86,7 +92,7 @@ Nach beiden Builds die [FPGA-Simulation](phase2.md) ausführen. Die [Lizenz der 
 
 ## Persönliche Pakete für das eigene Board
 
-**Diese Builds privat halten.** Sie enthalten die Seriennummer aus `.local/board-serial.txt`, Board-Images und den lokalen Digitalfunk-Decoder. Die Ausgaben liegen direkt in `dist/`.
+**Diese Builds privat halten.** Sie enthalten Board-Images und den lokalen Digitalfunk-Decoder. Die Ausgaben liegen direkt in `dist/`.
 
 Für Live-Betrieb zuerst die [Gerätekonfiguration](bedienung.md#geraet) einrichten. Beide Builds benötigen die im Projekt lokal gesicherten Referenzdateien und den geprüften Bitstream. `packaging/assets.py` prüft die SHA-256-Werte. Bei Änderungen zuerst Kompatibilität und Prüfsummen in der Anwendung und im Paketbau abgleichen.
 

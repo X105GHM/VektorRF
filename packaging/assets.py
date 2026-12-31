@@ -26,7 +26,9 @@ def board_files():
 def package_paths(build_name, binary, filename):
     parser = argparse.ArgumentParser()
     parser.add_argument("--public", action="store_true", help="Exclude board files and DSD-neo")
-    public = parser.parse_args().public
+    parser.add_argument("--with-board", action="store_true", help="Bundle verified B220 images without DSD-neo")
+    args = parser.parse_args()
+    public = args.public or args.with_board
     build = root / (build_name + "-public" if public else build_name)
     exe = build / binary
     dest = root / "dist"
@@ -37,6 +39,6 @@ def package_paths(build_name, binary, filename):
             or b"board-serial.txt" not in exe.read_bytes()
         ):
             raise ValueError("Rebuild with -DVECTORRF_PUBLIC_PACKAGE=ON before packaging")
-        dest /= "public"
+        dest /= "standalone" if args.with_board else "public"
     dest.mkdir(parents=True, exist_ok=True)
-    return public, exe, dest / filename
+    return public, args.with_board or not public, exe, dest / filename

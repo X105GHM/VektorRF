@@ -15,7 +15,7 @@ from assets import board_files, checked, package_paths, root
 sys.path.insert(0, str(root / "build/pack-python"))
 import pefile
 
-public, exe, out = package_paths("build", "VectorRF.exe", "VectorRF.exe")
+public, include_board, exe, out = package_paths("build", "VectorRF.exe", "VectorRF.exe")
 work = exe.parent / "portable"
 work.mkdir(parents=True, exist_ok=True)
 prefix = Path(os.environ.get("RADIO_LIB", Path.home() / "radioconda/Library"))
@@ -60,14 +60,15 @@ for plugin in (
 ):
     collect(prefix / "lib/qt6/plugins" / plugin, "bin/plugins/" + plugin, prefix / "bin")
 add("licenses/VectorRF/LICENSE", root / "LICENSE")
+if include_board:
+    for name, path in board_files():
+        add(name, path)
 if not public:
     cli = checked(
         decoder / "bin/dsd-neo.exe",
         "83caabd7350a5009b148d2907baa78dbdffbe32f50d16e813a4093f58b48ab6d",
     )
     collect(cli, ".local/digital/bin/dsd-neo.exe", decoder / "bin")
-    for name, path in board_files():
-        add(name, path)
     for path in (decoder / "share/doc").rglob("*"):
         if path.is_file():
             add("licenses/" + path.relative_to(decoder / "share/doc").as_posix(), path)

@@ -13,7 +13,7 @@ runtime = checked(
     root / ".local/runtime-x86_64",
     "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46",
 )
-public, program, out = package_paths("build-linux", "VectorRF", "VectorRF-x86_64.AppImage")
+public, include_board, program, out = package_paths("build-linux", "VectorRF", "VectorRF-x86_64.AppImage")
 plugins = Path(
     subprocess.check_output(["qmake6", "-query", "QT_INSTALL_PLUGINS"], text=True).strip()
 )
@@ -58,13 +58,14 @@ with tempfile.TemporaryDirectory(prefix="vectorrf-") as tmp:
         copy(plugins / plugin, app / "plugins" / plugin)
         dependencies(plugins / plugin, app / "lib")
     copy(root / "LICENSE", app / "licenses/VectorRF/LICENSE")
+    if include_board:
+        for name, path in board_files():
+            copy(path, app / name)
     if not public:
         decoder = checked(
             root / ".local/dsd-neo-linux.AppImage",
             "b2072e5aa7899520b86b58d235505b8bbd943ae244643b73aa01cacc2b24331e",
         )
-        for name, path in board_files():
-            copy(path, app / name)
 
         # Extract the pinned upstream AppImage without needing FUSE or a display.
         portable = work / "decoder"

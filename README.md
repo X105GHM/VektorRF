@@ -12,7 +12,9 @@ Native HF-Messsoftware für den **LibreSDR B220 Mini** unter Windows und Linux. 
 
 [Windows x64](https://github.com/X105GHM/VektorRF/releases/download/v0.1.0/VectorRF.exe) · [Linux x86-64](https://github.com/X105GHM/VektorRF/releases/download/v0.1.0/VectorRF-x86_64.AppImage) · [VRF1-Testdatei](https://github.com/X105GHM/VektorRF/releases/download/v0.1.0/FPGA-Testsignal.vrf)
 
-**Live-Empfang erfordert separate Board-Dateien.** Die öffentlichen Downloads enthalten keine Seriennummer, Firmware, FPGA-Bitstreams oder DSD-neo. Die [Einrichtung im Benutzerprofil](docs/portable.md#hardware) erfordert keinen neuen Build. Ohne Board die simulierte Testdatei über **VRF1 öffnen** laden und die Eingangsrate auf **8 MS/s** setzen.
+Der aktuelle Quellstand erkennt ein einzelnes LibreSDR B220 Mini automatisch. [Lokale Einzeldateien mit Board-Images bauen](docs/portable.md#einzeldatei-mit-board-images).
+
+**Für v0.1.0 sind separate Board-Dateien erforderlich.** Die öffentlichen Downloads enthalten keine Seriennummer, Firmware, FPGA-Bitstreams oder DSD-neo. Die [Einrichtung im Benutzerprofil](docs/portable.md#hardware) erfordert keinen neuen Build. Ohne Board die simulierte Testdatei über **VRF1 öffnen** laden und die Eingangsrate auf **8 MS/s** setzen.
 
 ## Messfunktionen
 

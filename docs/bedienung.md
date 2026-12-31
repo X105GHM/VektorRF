@@ -68,8 +68,8 @@ Bei einem eigenen Standard-Build gehören die folgenden Dateien in den lokalen P
 ```
 
 1. Die beiden gesicherten Originaldateien und den geprüften VectorRF-Bitstream bereitstellen. Mit `Get-FileHash .local\reference\B220-Images\*, .local\fpga\*.bin` die SHA-256-Werte mit den verlinkten Berichten vergleichen. Ein abweichender Eigenbau erfordert eine eigene Validierung.
-2. Die Seriennummer des geprüften Boards als einzelne Zeile in `.local/board-serial.txt` eintragen. Zulässig sind 1 bis 40 ASCII-Buchstaben und Ziffern. Als ASCII oder UTF-8 ohne BOM speichern.
-3. Den Build aus Abschnitt 1 einschließlich CMake-Konfiguration wiederholen. Beim eigenen Standard-Build wird die Seriennummer einkompiliert. Programme aus diesem Build enthalten sie ebenfalls. Ohne die Datei bleiben die Offline-Funktionen verfügbar.
+2. Ein einzelnes LibreSDR B220 Mini erkennt die Anwendung automatisch. Bei mehreren Boards die gewünschte Seriennummer in `.local/board-serial.txt` eintragen (1 bis 40 ASCII-Buchstaben oder Ziffern).
+3. Nach einem Gerätewechsel die Anwendung neu starten. Die Auswahl erfolgt zur Laufzeit.
 4. Unter Windows den WinUSB-Treiber prüfen, unter Linux den USB-Zugriff des Benutzerkontos. Andere UHD-Anwendungen schließen. Den Empfänger direkt an einen USB-3-Port anschließen.
 
 VectorRF prüft die Images vor dem Laden. Für das Spektrum lädt UHD die FPGA-Konfiguration flüchtig. USB-Test, Funkimpulse, Protokollanalyse und VNA verwenden die Referenzkonfiguration. Ein Moduswechsel kann daher einige Sekunden dauern. Flash und EEPROM bleiben unverändert.
@@ -289,7 +289,7 @@ Die letzte Zeile schreibt alle 500 ms ein JSON-Ergebnis. **Strg+C** beendet die 
 
 | Beobachtung | Nächster Schritt |
 | --- | --- |
-| „Kein Board konfiguriert“ | Beim Standard-Build `.local/board-serial.txt` prüfen und erneut bauen. Beim Download `hardware/board-serial.txt` im Benutzerprofil prüfen und neu starten. |
+| „Kein B220 Mini gefunden“ | USB-Verbindung, Zugriffsrechte und gegebenenfalls die Geräteauswahl prüfen. |
 | „B220 Mini fehlt oder ist belegt“ | Andere Empfänger schließen. Board, Treiber und Seriennummer prüfen. Bei blockiertem Zugriff die App schließen und USB neu verbinden. |
 | Ein Image fehlt oder weicht ab | Pfade und SHA-256 mit den [Referenzwerten](audit.md) und dem [FPGA-Bericht](board-fft.md#laden-und-wiederherstellen) vergleichen. |
 | Nach dem Zoomen fehlt ein Signal | Die neuen Achsengrenzen prüfen. Für eine Gegenprobe **F2 → Digitaler Zoom** ausschalten und den Center leicht verschieben. [Messbeispiel 325 bis 360 MHz](board-fft.md#digitaler-zoom) |

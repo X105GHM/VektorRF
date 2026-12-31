@@ -138,11 +138,11 @@ int main(int argc, char** argv)
     #endif
     if (portable)
     {
-        auto images = hardwareDirectory().absoluteFilePath("reference/B220-Images");
+        QDir bundled(QCoreApplication::applicationDirPath() + "/../.local");
+        const auto root = bundled.exists("reference/B220-Images") ? bundled : hardwareDirectory();
+        auto images = root.absoluteFilePath("reference/B220-Images");
         qputenv("UHD_IMAGES_DIR", QDir::cleanPath(images).toLocal8Bit());
     }
-    if (*boardSerial() && qEnvironmentVariableIsEmpty("VECTORRF_SERIAL"))
-        qputenv("VECTORRF_SERIAL", boardSerial());
     app.setStyleSheet(R"(
         QWidget {background:#20272d; color:#f1f3f5; font:14px "Segoe UI";}
         #head {background:#171d22;}
@@ -1612,7 +1612,9 @@ int main(int argc, char** argv)
         {
             measured = m.channelDb;
             channelPower = QString("Kanal (Peak)  %1 dBFS").arg(measured, 0, 'f', 2);
-            calKey = qEnvironmentVariableIsEmpty("VECTORRF_SERIAL") ? QString{} : sa::calibrationKey(f);
+            calKey = sa::calibrationKey(f);
+            if (!calKey.isEmpty() && prefs.group() != QString::fromLatin1(boardSerial()))
+                calKey.prepend(QString::fromLatin1(boardSerial()) + '/');
             if (!calKey.isEmpty())
             {
                 calibrate->setEnabled(measured > -150);
